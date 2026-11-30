@@ -32,7 +32,7 @@ export const auth = betterAuth({
   secret: config.auth.secret,
   baseURL: config.auth.baseUrl,
   basePath: '/api/v1/auth',
-  trustedOrigins: [config.webUrl],
+  trustedOrigins: config.auth.trustedOrigins,
   emailAndPassword: { enabled: true },
 
   advanced: {

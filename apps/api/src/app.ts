@@ -8,10 +8,10 @@ import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
 import Fastify from 'fastify';
 
+import { createManagedAiPlanQueue, type AiPlanJobProducer } from './background-queue.js';
 import { betterAuthRoutes } from './plugins/better-auth.js';
 import { registerErrorHandlers } from './plugins/error-handler.js';
 import { healthRoutes, v1Routes } from './routes/index.js';
-import { createManagedAiPlanQueue, type AiPlanJobProducer } from './background-queue.js';
 
 export type AiPlanQueue = AiPlanJobProducer;
 
@@ -51,7 +51,10 @@ export async function buildApp(options: AppOptions = {}) {
   registerErrorHandlers(app, { spaFallback: serveSpa });
 
   // CORS: prod locks to the web origin; dev is permissive. Credentials for cookie auth.
-  await app.register(cors, { origin: isProd ? config.webUrl : true, credentials: true });
+  await app.register(cors, {
+    origin: isProd ? config.auth.trustedOrigins : true,
+    credentials: true,
+  });
 
   if (isProd) {
     app.addHook('onSend', async (_request, reply) => {
@@ -67,7 +70,8 @@ export async function buildApp(options: AppOptions = {}) {
     allowList: (req) => !req.url.startsWith('/api/'),
   });
 
-  const queue = options.aiPlanQueue ?? (config.isVercel ? createManagedAiPlanQueue() : createAiPlanQueue());
+  const queue =
+    options.aiPlanQueue ?? (config.isVercel ? createManagedAiPlanQueue() : createAiPlanQueue());
   app.decorate('aiPlanQueue', queue);
   app.addHook('onClose', async () => {
     await queue.close();
