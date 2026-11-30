@@ -2,7 +2,7 @@ import { useReducedMotion } from 'framer-motion';
 import L, { type LatLngBoundsExpression, type LatLngExpression } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { Polyline as LeafletPolyline } from 'leaflet';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from 'react-leaflet';
 
 import type { TripLeg } from '../lib/types';
@@ -146,9 +146,10 @@ export function TripMap({
     return result;
   }, [legs]);
 
-  // popupclose also fires when a different stop's popup opens; only a close of the *current* stop deselects.
+  // Opening the new popup closes the old one in FocusActive's passive effect. Update this guard
+  // before that effect runs, so the old popup cannot clear the newly selected stop.
   const activeRef = useRef(activeId);
-  useEffect(() => {
+  useLayoutEffect(() => {
     activeRef.current = activeId;
   }, [activeId]);
 
