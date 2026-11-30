@@ -56,3 +56,12 @@ describe('trusted authentication origins', () => {
     expect(config.auth.trustedOrigins).not.toContain('https://attacker.vercel.app');
   });
 });
+
+describe('infrastructure URL validation', () => {
+  it.each([{ DATABASE_URL: 'https://example.com/db' }, { REDIS_URL: 'https://example.com/cache' }])(
+    'rejects an unsupported infrastructure protocol %j',
+    async (extra) => {
+      await expect(configure(extra)).rejects.toThrow(/must use/);
+    },
+  );
+});
