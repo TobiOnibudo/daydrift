@@ -173,6 +173,7 @@ describe('TripPage revisions', () => {
     expect(screen.getByTestId('trip-map')).toBe(map);
     expect(screen.queryByTestId('celebration')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Regenerate' })).toBeEnabled();
+    expect(toast.success).toHaveBeenCalledWith('Your guide updated the trip');
   });
 
   it('recovers editable original stops when the backend confirms an actual revision failure', async () => {
@@ -189,5 +190,8 @@ describe('TripPage revisions', () => {
     expect(screen.getByTestId('trip-map')).toBe(map);
     expect(screen.getByRole('heading', { name: 'Art and a stroll' })).toBeInTheDocument();
     expect(screen.queryByTestId('celebration')).not.toBeInTheDocument();
+    expect(toast.error).toHaveBeenCalledWith(
+      'The change could not be made. Your trip is unchanged.',
+    );
   });
 });

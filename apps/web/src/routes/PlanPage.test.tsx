@@ -125,4 +125,21 @@ describe('PlanPage guest planning', () => {
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('/trips/t1'));
     expect(creationCalls(fetchMock)).toHaveLength(2);
   });
+
+  it('returns an expired account session to sign in and remembers the planner', async () => {
+    stubCreation([
+      {
+        status: 401,
+        body: { error: { code: 'UNAUTHORIZED', message: 'Authentication required' } },
+      },
+    ]);
+    const user = setup({ ...guest, isAnonymous: false });
+    await user.click(screen.getByRole('button', { name: 'Plan my trip' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(
+        JSON.stringify({ path: '/auth', state: { from: '/plan' } }),
+      ),
+    );
+  });
 });
