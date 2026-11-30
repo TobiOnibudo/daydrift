@@ -90,7 +90,7 @@ test.describe('asking the guide', () => {
     await signUp(page);
     await planTrip(page, ['art']);
 
-    await page.getByRole('button', { name: /ask your guide/i }).click();
+    await page.getByRole('button', { name: 'Ask your guide', exact: true }).click();
     await page.getByRole('button', { name: 'Update my day' }).click();
 
     await expect(page.getByRole('alert').filter({ hasText: /tell your guide/i })).toBeVisible();
@@ -101,7 +101,7 @@ test.describe('asking the guide', () => {
     await signUp(page);
     await planTrip(page, ['art']);
 
-    await page.getByRole('button', { name: /ask your guide/i }).click();
+    await page.getByRole('button', { name: 'Ask your guide', exact: true }).click();
     await page.getByRole('button', { name: "It's raining" }).click();
     await page.getByRole('button', { name: 'Update my day' }).click();
 
