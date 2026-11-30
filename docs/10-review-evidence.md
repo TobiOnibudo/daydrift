@@ -22,10 +22,10 @@ Vercel created a deployment for every PR. The previews redirect unauthenticated 
 | 12: compact phone header          | [#37](https://github.com/TobiOnibudo/daydrift/pull/37) | [Open preview](https://daydrift-vercel-git-fix-compact-mo-d7e154-tobionibudos-projects.vercel.app) |
 | 14: routing configuration (draft) | [#38](https://github.com/TobiOnibudo/daydrift/pull/38) | [Open preview](https://daydrift-vercel-git-feat-managed-r-04e104-tobionibudos-projects.vercel.app) |
 | 16: seeding progress              | [#39](https://github.com/TobiOnibudo/daydrift/pull/39) | [Open preview](https://daydrift-vercel-git-feat-seeding-progress-tobionibudos-projects.vercel.app) |
-| 15: live AI verification (draft)  | [#40](https://github.com/TobiOnibudo/daydrift/pull/40) | [Open preview](https://daydrift-vercel-git-test-live-prov-df1b62-tobionibudos-projects.vercel.app) |
+| 15: live AI verification          | [#40](https://github.com/TobiOnibudo/daydrift/pull/40) | [Open preview](https://daydrift-vercel-git-test-live-prov-df1b62-tobionibudos-projects.vercel.app) |
 | 13: theme and responsive QA       | [#41](https://github.com/TobiOnibudo/daydrift/pull/41) | [Open preview](https://daydrift-vercel-git-fix-theme-and-be2cb9-tobionibudos-projects.vercel.app)  |
 
-The combined stack passed 391 unit tests, workspace lint across 11 packages, and typechecking across 19 tasks before the final QA follow-ups. The committed main browser suite uses real PostgreSQL/Redis with mock AI in CI. Local database and Redis configuration could not run that whole suite; local browser evidence below uses explicit presentation fixtures. Individual PR CI results may differ because later PRs contain additional fixes found during review.
+The combined stack passed 391 unit tests, workspace lint across 11 packages, and typechecking across 19 tasks after the final source-code follow-ups. The committed main browser suite uses real PostgreSQL/Redis with mock AI in CI. Local database and Redis configuration could not run that whole suite; local browser evidence below uses explicit presentation fixtures. Individual PR CI results may differ because later PRs contain additional fixes found during review.
 
 ## Guest trip
 
@@ -37,7 +37,7 @@ Preview environments running the guest feature need migration `0005_many_imperia
 
 Local rendered checks used deterministic API fixtures at 375 and 1440 pixels in light and dark themes. Landing, signin, planner, trip history, complete trip, public shared trip, and not-found screens showed no horizontal overflow or page exceptions. Phone trip header: 357px before, 193.6px after; map top moved from 442px to 278.4px at 375×812. Full title and Ask your guide remain visible. Normal-motion landing check produced zero invalid negative-blur warnings after the tween fix. Independent source review covered guest forms, guide discovery, revision persistence/reconnect, and mobile disclosure, with findings corrected.
 
-`pnpm --filter @daydrift/e2e exec playwright test --config visual.config.ts` captures all screens plus signup, empty history, initial generation, revision, disconnected revision, and failed generation in both themes and sizes. These are presentation fixtures, not live AI/backend proof. CI uploads `visual-report` and test screenshots for review. The main end-to-end suite separately uses real PostgreSQL/Redis and mock AI for repeatable journeys.
+`pnpm --filter @daydrift/e2e exec playwright test --config visual.config.ts` captures all screens plus signup, empty history, initial generation, revision, disconnected revision, and failed generation in both themes and sizes. The final rebuilt frontend passed all four matrix tests in 46.7 seconds, producing 52 captures across 13 screens/states. These are presentation fixtures, not live AI/backend proof. CI uploads `visual-report` and test screenshots for review, including after a main browser journey fails when browser installation succeeded. The main end-to-end suite separately uses real PostgreSQL/Redis and mock AI for repeatable journeys.
 
 Follow-up rendered checks found and fixed a popup-selection race when switching between map stops. Selecting 2 → 3 → 2 now retains the active popup, closing the active popup clears selection, and keyboard directions controls remain usable. A 40px planner overflow at 1280×720 was corrected with existing spacing tokens; both 1270×720 and 1280×720 then had zero horizontal or vertical overflow. The main browser suite includes these regressions. Independent review checked the changes and rendered phone/laptop evidence.
 
@@ -45,4 +45,25 @@ Follow-up rendered checks found and fixed a popup-selection race when switching 
 
 Unreachable Redis producer rejected in 362ms during a local probe. Unit tests assert producer/worker retry policy, Overpass heartbeat cleanup/fallback/incomplete response handling, routing endpoints and malformed response rejection. Routing smoke deployment still requires a managed host and profile URLs; see `09-routing.md`.
 
-The real-provider revision command is `pnpm --filter @daydrift/core test:provider`. The installed local Ollama server and llama3.2:3b model were used without downloading a model. One call returned a valid three-stop rain revision covering art, books, and coffee, but its narrative reached the timeout. A stricter run also timed out. Partial text is not accepted as success: the smoke check requires a successful stream finish and limits output tokens. Full live-provider verification remains pending. SDK compatibility tests pass through the actual AI SDK with a simulated HTTP response; those tests do not constitute live model verification.
+The real-provider revision check passed against the installed local Ollama server and llama3.2:3b model on November 29, 2026. No model was downloaded. The provider replaced the outdoor park with indoor options, returned exactly three distinct valid stops covering art, books, and coffee, and streamed a complete narrative. Partial text is not accepted: the smoke check requires `finishReason: stop`, bounds output tokens, and performs no fallback repair.
+
+```json
+{
+  "provider": "ollama",
+  "model": "llama3.2:3b",
+  "passed": true,
+  "elapsedMs": 353564,
+  "stops": 3,
+  "narrativeCharacters": 618,
+  "finishReason": "stop"
+}
+```
+
+Earlier attempts exceeded the configured 90-second timeout and a 180-second override on this CPU-only machine. The successful run used a 600-second per-call override:
+
+```powershell
+$env:LLM_TIMEOUT_MS='600000'
+pnpm --filter @daydrift/core test:provider
+```
+
+This check exercises actual revision prompting, structured output/reference validation, and narrative streaming. It excludes persistence and SSE delivery, which the app journey tests separately with mock AI. Hosted OpenAI/compatible providers were not contacted. SDK compatibility unit tests use the actual AI SDK with simulated HTTP responses and verify `/chat/completions`; they are separate from the successful live Ollama result.
