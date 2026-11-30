@@ -145,9 +145,12 @@ describe('TripResultView editing', () => {
     expect(editor.swap).toHaveBeenCalledWith('b', 'p9');
   });
 
-  it('allows additional stops to be added without a fixed count ceiling', () => {
-    renderWithProviders(<TripResultView trip={trip} editor={makeEditor({ canAdd: false })} />);
+  it('reflects whether the editor can add a stop', () => {
+    const { rerender } = renderWithProviders(
+      <TripResultView trip={trip} editor={makeEditor({ canAdd: false })} />,
+    );
     expect(screen.getByRole('button', { name: /add a stop/i })).toBeDisabled();
+    rerender(<TripResultView trip={trip} editor={makeEditor({ canAdd: true })} />);
     expect(screen.getByRole('button', { name: /add a stop/i })).toBeEnabled();
   });
 
