@@ -16,3 +16,5 @@ What's in here: the retrieval half of the RAG pipeline (docs/03 §3-4).
 How it fits: called by the worker's ai-plan processor and by `POST /places/search/semantic`.
 
 Hybrid search always embeds the query and independently retrieves full-text matches in the city. `hybrid.ts` fuses both rankings by reciprocal rank before scoring and diversification. A keyword match can enter even with a full semantic top-k. Redis pool failures fall back to Postgres.
+
+`geography.ts` resolves a neighbourhood boundary or a landmark radius (walking 1.5 km, cycling 4 km, driving 8 km) within the seed city bounds before retrieval. Both retrieval branches apply the box; a final radius check also filters fallback candidates. Unresolved areas fail explicitly and never broaden silently.

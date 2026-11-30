@@ -3,6 +3,7 @@ import type { CreateTripInput, Place } from '@daydrift/types';
 
 import { getCityPlacePool, setCityPlacePool } from './cache.js';
 import { selectDiverseCandidates } from './diversity.js';
+import { inSearchArea, resolveSearchArea } from './geography.js';
 import { fuseRankings } from './hybrid.js';
 import { buildSearchQuery } from './query-builder.js';
 import { scoreWithLexicalBoost } from './scoring.js';
@@ -19,10 +20,13 @@ export const CANDIDATE_LIMIT = 15;
  * the requested itinerary.
  */
 export async function searchCandidatePlaces(input: CreateTripInput): Promise<Place[]> {
-  const queryEmbedding = await embed(buildSearchQuery(input));
+  const [queryEmbedding, area] = await Promise.all([
+    embed(buildSearchQuery(input)),
+    resolveSearchArea(input),
+  ]);
   const wanted = Math.max(CANDIDATE_LIMIT, input.stopCount ?? CANDIDATE_LIMIT);
   const [semantic, lexical] = await Promise.all([
-    vectorSearch(queryEmbedding, input.city, Math.max(VECTOR_TOP_K, wanted)),
+    vectorSearch(queryEmbedding, input.city, Math.max(VECTOR_TOP_K, wanted), area),
     keywordSearch(input.city, input.interests, Math.max(VECTOR_TOP_K, wanted)),
   ]);
   let results = fuseRankings([semantic, lexical]);
@@ -37,6 +41,7 @@ export async function searchCandidatePlaces(input: CreateTripInput): Promise<Pla
     results = [...results, ...pool.filter((p) => !seen.has(p.id))];
   }
 
+  if (area) results = results.filter((place) => inSearchArea(place, area));
   return selectDiverseCandidates(scoreWithLexicalBoost(results, input.interests), wanted);
 }
 
