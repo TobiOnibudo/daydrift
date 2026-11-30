@@ -1,14 +1,14 @@
-import { db, places } from '@daydrift/db';
 import { config } from '@daydrift/config';
+import { db, places } from '@daydrift/db';
 import { createEmbedPlaceQueue } from '@daydrift/queue';
 import { and, eq, isNull } from 'drizzle-orm';
 
 import { invalidateCityPlacePool } from '../retrieval/cache.js';
 
+import { createManagedEmbedPlaceQueue } from './managed-embed-queue.js';
 import { capByCategory, mapOverpassToPlace, placeEmbeddingText } from './mapping.js';
 import type { PlaceInsert } from './mapping.js';
 import { fetchPlacesFromOverpass, type BoundingBox } from './overpass.js';
-import { createManagedEmbedPlaceQueue } from './managed-embed-queue.js';
 
 export interface CityDefinition {
   name: string;

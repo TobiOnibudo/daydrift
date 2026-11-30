@@ -1,5 +1,5 @@
-import { send } from '@vercel/queue';
 import type { AiPlanJobData } from '@daydrift/queue';
+import { send } from '@vercel/queue';
 
 /** Minimal producer contract shared by the persistent and serverless runtimes. */
 export interface AiPlanJobProducer {

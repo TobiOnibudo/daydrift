@@ -1,6 +1,6 @@
-import { QueueClient, type MessageMetadata } from '@vercel/queue';
 import { closeRedis, embedPlaceProcessor } from '@daydrift/core';
 import type { EmbedPlaceJobData } from '@daydrift/queue';
+import { QueueClient, type MessageMetadata } from '@vercel/queue';
 
 const queue = new QueueClient();
 

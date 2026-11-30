@@ -1,11 +1,10 @@
-import { QueueClient, type MessageMetadata } from '@vercel/queue';
 import { closeRedis } from '@daydrift/core';
 import type { AiPlanJobData } from '@daydrift/queue';
-
 import { createTripEventPublisher } from '@daydrift/worker/events';
 import { logger } from '@daydrift/worker/logger';
 import { createAiPlanProcessor } from '@daydrift/worker/processors/ai-plan';
 import { createAiPlanDeps } from '@daydrift/worker/processors/deps';
+import { QueueClient, type MessageMetadata } from '@vercel/queue';
 
 const queue = new QueueClient();
 
