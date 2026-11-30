@@ -1,5 +1,5 @@
-import { Bike, Car, ExternalLink, Footprints, Plus, Route } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { Bike, Car, ExternalLink, Footprints, Plus, Route, Sparkles } from 'lucide-react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 
 import type { TripEditor } from '../hooks/useTripEditor';
 import { googleRouteUrl } from '../lib/maps-links';
@@ -58,6 +58,9 @@ export function TripResultView({ trip, actions, back, editor, refine }: TripResu
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   // null = closed; otherwise adding a stop, or swapping out the stop with this id.
   const [picker, setPicker] = useState<{ swapId: string | null } | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const guidePanelId = useId();
+  const guideInputRef = useRef<HTMLTextAreaElement>(null);
 
   const swapping = picker?.swapId ? trip.legs.find((l) => l.placeId === picker.swapId) : undefined;
 
@@ -108,7 +111,26 @@ export function TripResultView({ trip, actions, back, editor, refine }: TripResu
           </div>
         )}
 
-        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+        {(actions || refine) && (
+          <div className="flex flex-wrap gap-2">
+            {refine && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={refine.pending}
+                aria-expanded={guideOpen}
+                aria-controls={guidePanelId}
+                onClick={() => {
+                  setGuideOpen(true);
+                  guideInputRef.current?.focus();
+                }}
+              >
+                <Sparkles aria-hidden="true" /> Ask your guide
+              </Button>
+            )}
+            {actions}
+          </div>
+        )}
       </header>
 
       {/* Phones: the map pins to the top while the list scrolls under it. Desktop: full height. */}
@@ -126,7 +148,15 @@ export function TripResultView({ trip, actions, back, editor, refine }: TripResu
       <div className="min-h-0 lg:col-start-1 lg:row-start-2 lg:overflow-y-auto lg:overscroll-contain lg:px-1 lg:py-2 lg:pr-3">
         <GuideNote text={trip.narrative} className="mb-3" />
         {refine && (
-          <RefinePanel pending={refine.pending} onSubmit={refine.submit} className="mb-5" />
+          <RefinePanel
+            pending={refine.pending}
+            onSubmit={refine.submit}
+            open={guideOpen}
+            onOpenChange={setGuideOpen}
+            panelId={guidePanelId}
+            inputRef={guideInputRef}
+            className="mb-5"
+          />
         )}
         <ItineraryList
           legs={trip.legs}

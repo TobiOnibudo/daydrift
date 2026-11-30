@@ -111,6 +111,7 @@ describe('TripResultView editing', () => {
     renderWithProviders(<TripResultView trip={trip} />);
     expect(screen.queryByRole('button', { name: /add a stop/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: /ask your guide/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ask your guide' })).not.toBeInTheDocument();
   });
 
   it('offers the guide only when it can be asked', () => {
@@ -118,6 +119,45 @@ describe('TripResultView editing', () => {
       <TripResultView trip={trip} refine={{ pending: false, submit: vi.fn() }} />,
     );
     expect(screen.getByRole('region', { name: /ask your guide/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ask your guide' }).closest('header')).not.toBeNull();
+  });
+
+  it('opens and focuses the existing guide form from the header with the keyboard', async () => {
+    const user = userEvent.setup();
+    const submit = vi.fn();
+    renderWithProviders(<TripResultView trip={trip} refine={{ pending: false, submit }} />);
+    const entry = screen.getByRole('button', { name: 'Ask your guide' });
+    const toggle = screen.getByRole('button', { name: /Not going as planned/ });
+    expect(entry).toHaveAttribute('aria-expanded', 'false');
+    expect(entry.getAttribute('aria-controls')).toBe(toggle.getAttribute('aria-controls'));
+
+    entry.focus();
+    await user.keyboard('{Enter}');
+    const input = screen.getByRole('textbox');
+    expect(input).toHaveFocus();
+    expect(entry).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getAllByRole('textbox')).toHaveLength(1);
+    expect(document.getElementById(entry.getAttribute('aria-controls')!)).toContainElement(input);
+
+    await user.type(input, 'More outdoors');
+    await user.click(entry);
+    expect(input).toHaveFocus();
+    expect(input).toHaveValue('More outdoors');
+    await user.click(screen.getByRole('button', { name: 'Update my day' }));
+    expect(submit).toHaveBeenCalledWith('More outdoors');
+    await user.click(toggle);
+    expect(entry).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('disables the header guide entry while a revision is pending', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<TripResultView trip={trip} refine={{ pending: true, submit: vi.fn() }} />);
+    const entry = screen.getByRole('button', { name: 'Ask your guide' });
+    expect(entry).toBeDisabled();
+    await user.click(entry);
+    expect(entry).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
 
   it('adds a place picked from the suggestions', async () => {
