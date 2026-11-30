@@ -129,7 +129,7 @@ export function PlanForm({ cities, submitting, error, fieldErrors = {}, onSubmit
         </p>
       )}
 
-      <div className="space-y-6">
+      <div className="space-y-6 lg:space-y-4">
         <Field id="city" label="Where are you headed?" error={fieldErrors.city}>
           <select
             value={city}
@@ -228,7 +228,7 @@ export function PlanForm({ cities, submitting, error, fieldErrors = {}, onSubmit
         </fieldset>
       </div>
 
-      <div className="space-y-6">
+      <div className="space-y-6 lg:space-y-4">
         <TripPreview
           cityName={cities.find((c) => c.key === city)?.name ?? ''}
           duration={duration}
