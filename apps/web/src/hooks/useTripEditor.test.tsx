@@ -145,12 +145,13 @@ describe('useTripEditor', () => {
 
     expect(fetchMock).not.toHaveBeenCalled();
   });
-  it('allows adding beyond the former eight-stop cap', async () => {
+
+  it('allows adding beyond eight stops', async () => {
     const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
     fetchMock.mockResolvedValue(saved([...ids, 'x']));
-    const full = setup(ids);
-    expect(full.result.current.canAdd).toBe(true);
-    act(() => full.result.current.add('x'));
+    const { result } = setup(ids);
+    expect(result.current.canAdd).toBe(true);
+    act(() => result.current.add('x'));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     expect(sentIds(fetchMock)).toEqual([...ids, 'x']);
   });

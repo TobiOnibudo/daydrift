@@ -27,7 +27,10 @@ process.env.EMBEDDING_MODEL ??= 'nomic-embed-text';
 
 export default defineConfig({
   test: {
-    env: { BASE_URL: 'http://localhost:3000', WEB_URL: 'http://localhost:5173' },
+    env: {
+      BASE_URL: 'http://localhost:3000',
+      WEB_URL: 'http://localhost:5173',
+    },
     include: ['src/**/*.int.test.ts'],
     globalSetup: ['./src/__integration__/global-setup.ts'],
     fileParallelism: false,
