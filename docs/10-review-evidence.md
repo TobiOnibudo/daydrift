@@ -25,11 +25,13 @@ Vercel created a deployment for every PR. The previews redirect unauthenticated 
 | 15: live AI verification          | [#40](https://github.com/TobiOnibudo/daydrift/pull/40) | [Open preview](https://daydrift-vercel-git-test-live-prov-df1b62-tobionibudos-projects.vercel.app) |
 | 13: theme and responsive QA       | [#41](https://github.com/TobiOnibudo/daydrift/pull/41) | [Open preview](https://daydrift-vercel-git-fix-theme-and-be2cb9-tobionibudos-projects.vercel.app)  |
 
-The combined stack passed 391 unit tests, workspace lint across 11 packages, and typechecking across 19 tasks after the final source-code follow-ups. The committed main browser suite uses real PostgreSQL/Redis with mock AI in CI. Local database and Redis configuration could not run that whole suite; local browser evidence below uses explicit presentation fixtures. Individual PR CI results may differ because later PRs contain additional fixes found during review.
+The combined stack passed 392 unit tests, workspace lint across 11 packages, and typechecking across 19 tasks after the final source-code follow-ups. The committed main browser suite uses real PostgreSQL/Redis with mock AI in CI. Local database and Redis configuration could not run that whole suite; local browser evidence below uses explicit presentation fixtures. Individual PR CI results may differ because later PRs contain additional fixes found during review.
 
 ## Guest trip
 
 Three tests ran against a uniquely named temporary hosted PostgreSQL database with the committed migrations: two concurrent creates yield one trip; deletion does not reset the quota; conversion transfers ownership, deletes the anonymous user, and allows account users further trips. All passed, and the temporary database was dropped. Frontend/API unit tests also cover guest session creation, cache races, quota responses, signup navigation, and conversion guidance.
+
+Protected API requests bypass the signed session-data cookie cache and validate the stored session, so the old guest loses API access immediately after transfer. A planner submission with an expired existing account session returns to signin with `/plan` remembered; the public planner remains available to new guests. Real-service browser journeys cover both cases.
 
 Preview environments running the guest feature need migration `0005_many_imperial_guard.sql` applied explicitly to an isolated preview database. Do not point preview migrations at production. Existing trip data is not changed by the migration.
 
@@ -40,6 +42,8 @@ Local rendered checks used deterministic API fixtures at 375 and 1440 pixels in 
 `pnpm --filter @daydrift/e2e exec playwright test --config visual.config.ts` captures all screens plus signup, empty history, initial generation, revision, disconnected revision, and failed generation in both themes and sizes. The final rebuilt frontend passed all four matrix tests in 46.7 seconds, producing 52 captures across 13 screens/states. These are presentation fixtures, not live AI/backend proof. CI uploads `visual-report` and test screenshots for review, including after a main browser journey fails when browser installation succeeded. The main end-to-end suite separately uses real PostgreSQL/Redis and mock AI for repeatable journeys.
 
 Follow-up rendered checks found and fixed a popup-selection race when switching between map stops. Selecting 2 → 3 → 2 now retains the active popup, closing the active popup clears selection, and keyboard directions controls remain usable. A 40px planner overflow at 1280×720 was corrected with existing spacing tokens; both 1270×720 and 1280×720 then had zero horizontal or vertical overflow. The main browser suite includes these regressions. Independent review checked the changes and rendered phone/laptop evidence.
+
+Revision success/failure acknowledgements run inside guarded terminal SSE handlers before cache replacement can unmount the progress view. Tests assert the acknowledgement survives that unmount; disconnects never claim the revision failed. Earlier PR branches retain the map/layout issues fixed in #41, so their full browser CI can be red despite passing feature unit/integration checks. Use #41 for the combined stack's browser and visual results.
 
 ## Operations
 
