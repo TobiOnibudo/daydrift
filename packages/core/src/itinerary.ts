@@ -2,6 +2,7 @@ import type { Place, TripLeg } from '@daydrift/types';
 
 import { oneLiner, placeBlurb } from './blurb.js';
 import { deduplicateVenues, sameVenue } from './place-identity.js';
+import { matchesInterest, selectInterestCoverage } from './retrieval/interests.js';
 
 // Itinerary post-processing + fallback construction. See docs/03 §7 and §9.
 
@@ -113,4 +114,28 @@ export function buildFallbackItinerary(
   }
 
   return route.map((p, i) => toLeg(p, i + 1));
+}
+
+/** Repair omitted interests within the requested stop count, retaining model notes for kept stops. */
+export function coverItineraryInterests(
+  legs: TripLeg[],
+  candidates: Place[],
+  interests: string[],
+  maxStops: number,
+): { legs: TripLeg[]; note: string } {
+  const byId = new Map(candidates.map((p) => [p.id, p]));
+  const preferred = legs.flatMap((leg) => byId.get(leg.placeId) ?? []);
+  const selected = selectInterestCoverage(preferred, candidates, interests, maxStops);
+  const oldLegs = new Map(legs.map((leg) => [leg.placeId, leg]));
+  const missing = interests.filter(
+    (interest) => !selected.some((p) => matchesInterest(p, interest)),
+  );
+  return {
+    legs: selected.map((place, index) => toLeg(place, index + 1, oldLegs.get(place.id)?.note)),
+    note: missing.length
+      ? 'I could not verify a matching stop for ' +
+        missing.join(', ') +
+        ' within the available places and stop count.'
+      : '',
+  };
 }

@@ -7,6 +7,7 @@ import { getCityPlacePool, setCityPlacePool } from './cache.js';
 import { selectDiverseCandidates } from './diversity.js';
 import { inSearchArea, resolveSearchArea } from './geography.js';
 import { fuseRankings } from './hybrid.js';
+import { expandInterestTerms, selectInterestCoverage } from './interests.js';
 import { buildSearchQuery } from './query-builder.js';
 import { scoreWithLexicalBoost } from './scoring.js';
 import { keywordSearch, loadCityPool, vectorSearch } from './vector-search.js';
@@ -29,7 +30,12 @@ export async function searchCandidatePlaces(input: CreateTripInput): Promise<Pla
   const wanted = Math.max(CANDIDATE_LIMIT, input.stopCount ?? CANDIDATE_LIMIT);
   const [semantic, lexical] = await Promise.all([
     vectorSearch(queryEmbedding, input.city, Math.max(VECTOR_TOP_K, wanted), area),
-    keywordSearch(input.city, input.interests, Math.max(VECTOR_TOP_K, wanted)),
+    keywordSearch(
+      input.city,
+      expandInterestTerms(input.interests),
+      Math.max(VECTOR_TOP_K, wanted),
+      area,
+    ),
   ]);
   let results = deduplicateVenues(fuseRankings([semantic, lexical]));
 
@@ -44,10 +50,11 @@ export async function searchCandidatePlaces(input: CreateTripInput): Promise<Pla
   }
 
   if (area) results = results.filter((place) => inSearchArea(place, area));
-  return selectDiverseCandidates(
+  const diverse = selectDiverseCandidates(
     scoreWithLexicalBoost(deduplicateVenues(results), input.interests),
     wanted,
   );
+  return selectInterestCoverage(diverse, deduplicateVenues(results), input.interests, wanted);
 }
 
 export { invalidateCityPlacePool } from './cache.js';
