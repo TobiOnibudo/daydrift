@@ -1,6 +1,8 @@
 import { embed } from '@daydrift/ai';
 import type { CreateTripInput, Place } from '@daydrift/types';
 
+import { deduplicateVenues } from '../place-identity.js';
+
 import { getCityPlacePool, setCityPlacePool } from './cache.js';
 import { selectDiverseCandidates } from './diversity.js';
 import { inSearchArea, resolveSearchArea } from './geography.js';
@@ -29,7 +31,7 @@ export async function searchCandidatePlaces(input: CreateTripInput): Promise<Pla
     vectorSearch(queryEmbedding, input.city, Math.max(VECTOR_TOP_K, wanted), area),
     keywordSearch(input.city, input.interests, Math.max(VECTOR_TOP_K, wanted)),
   ]);
-  let results = fuseRankings([semantic, lexical]);
+  let results = deduplicateVenues(fuseRankings([semantic, lexical]));
 
   if (results.length < Math.max(MIN_CANDIDATE_POOL, wanted)) {
     let pool = await getCityPlacePool(input.city).catch(() => null);
@@ -42,7 +44,10 @@ export async function searchCandidatePlaces(input: CreateTripInput): Promise<Pla
   }
 
   if (area) results = results.filter((place) => inSearchArea(place, area));
-  return selectDiverseCandidates(scoreWithLexicalBoost(results, input.interests), wanted);
+  return selectDiverseCandidates(
+    scoreWithLexicalBoost(deduplicateVenues(results), input.interests),
+    wanted,
+  );
 }
 
 export { invalidateCityPlacePool } from './cache.js';
