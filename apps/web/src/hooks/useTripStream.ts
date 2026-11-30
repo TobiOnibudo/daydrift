@@ -9,7 +9,7 @@ import { tripKey } from './useTrips';
 // Streaming generation uses the NATIVE EventSource, not TanStack Query (docs/05 §2, §4). The hook
 // owns a reducer for phase / step / narrative / result and closes the connection on unmount.
 
-export type StreamPhase = 'connecting' | 'streaming' | 'complete' | 'failed';
+export type StreamPhase = 'connecting' | 'streaming' | 'complete' | 'failed' | 'disconnected';
 
 export interface TripStreamState {
   phase: StreamPhase;
@@ -24,6 +24,7 @@ export type StreamAction =
   | { type: 'token'; text: string }
   | { type: 'complete'; trip: ApiTrip }
   | { type: 'failed'; message: string }
+  | { type: 'disconnected'; message: string }
   | { type: 'reset' };
 
 export const initialStreamState: TripStreamState = {
@@ -44,12 +45,16 @@ export function streamReducer(state: TripStreamState, action: StreamAction): Tri
       return { ...state, phase: 'complete', trip: action.trip, error: null };
     case 'failed':
       return { ...state, phase: 'failed', error: action.message };
+    case 'disconnected':
+      return { ...state, phase: 'disconnected', error: action.message };
     case 'reset':
       return initialStreamState;
   }
 }
 
-const CONNECTION_LOST = 'We lost the connection while planning your trip.';
+const CONNECTION_LOST =
+  'We could not confirm the latest trip status. Reconnect to check on your guide.';
+export const RECONNECT_TIMEOUT_MS = 30_000;
 
 const parse = <T>(event: Event): T => JSON.parse((event as MessageEvent<string>).data) as T;
 
@@ -67,12 +72,29 @@ export function useTripStream(tripId: string | null): TripStreamState {
 
     const source = new EventSource(`${API_BASE}/trips/${tripId}/stream`, { withCredentials: true });
     let finished = false;
+    let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
 
     const finish = () => {
       finished = true;
+      clearTimeout(reconnectTimer);
       source.close();
     };
 
+    const disconnect = () => {
+      if (finished) return;
+      finish();
+      dispatch({ type: 'disconnected', message: CONNECTION_LOST });
+    };
+    const boundReconnect = () => {
+      reconnectTimer ??= setTimeout(disconnect, RECONNECT_TIMEOUT_MS);
+    };
+    boundReconnect();
+    source.onopen = () => {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = undefined;
+    };
+
+    source.addEventListener('disconnected', disconnect);
     source.addEventListener('status', (event) => {
       dispatch({ type: 'status', step: parse<{ step: TripStep }>(event).step });
     });
@@ -81,23 +103,26 @@ export function useTripStream(tripId: string | null): TripStreamState {
     });
     source.addEventListener('complete', (event) => {
       finish();
-      dispatch({ type: 'complete', trip: parse<{ trip: ApiTrip }>(event).trip });
+      const trip = parse<{ trip: ApiTrip }>(event).trip;
+      queryClient.setQueryData(tripKey(tripId), trip);
+      dispatch({ type: 'complete', trip });
       void queryClient.invalidateQueries({ queryKey: tripKey(tripId) });
       void queryClient.invalidateQueries({ queryKey: ['trips'] });
     });
     source.addEventListener('failed', (event) => {
       finish();
+      queryClient.setQueryData<ApiTrip>(tripKey(tripId), (old) =>
+        old ? { ...old, status: old.legs.length ? 'complete' : 'failed' } : old,
+      );
       dispatch({ type: 'failed', message: parse<{ message: string }>(event).message });
       void queryClient.invalidateQueries({ queryKey: tripKey(tripId) });
     });
 
-    // The browser retries dropped connections itself (readyState CONNECTING); only a permanently
-    // closed source (e.g. a 401/404 response) is a failure.
+    // Native retries get a bounded window. Transport errors never claim the planning job failed.
     source.onerror = () => {
-      if (!finished && source.readyState === EventSource.CLOSED) {
-        finish();
-        dispatch({ type: 'failed', message: CONNECTION_LOST });
-      }
+      if (finished) return;
+      if (source.readyState === EventSource.CLOSED) disconnect();
+      else boundReconnect();
     };
 
     return finish;
