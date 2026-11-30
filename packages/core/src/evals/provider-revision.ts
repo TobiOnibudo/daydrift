@@ -46,6 +46,7 @@ console.log(
 );
 const generated = await generateObject({
   schema: ItineraryOutputSchema,
+  maxOutputTokens: 512,
   prompt: buildRefinePrompt(
     candidates,
     [candidates[0]!.id, candidates[1]!.id, candidates[3]!.id],
@@ -70,10 +71,18 @@ for (const place of candidates.slice(1))
 assert.deepEqual(plan.legs.map((l) => l.order).sort(), [1, 2, 3]);
 let narrative = '';
 console.log(JSON.stringify({ phase: 'streaming-narrative', elapsedMs: Date.now() - started }));
-for await (const token of streamText({
+const stream = streamText({
   prompt: buildNarrativePrompt(plan, candidates, instruction),
-}).textStream)
-  narrative += token;
+  system: 'Write one complete paragraph of at most 80 words.',
+  maxOutputTokens: 256,
+});
+for await (const token of stream.textStream) narrative += token;
+const finishReason = await stream.finishReason;
+assert.equal(
+  finishReason,
+  'stop',
+  'Narrative must finish successfully, without timeout, error or truncation.',
+);
 assert(narrative.trim().length > 40, 'Narrative streaming must produce a substantive response.');
 console.log(
   JSON.stringify({
@@ -83,5 +92,6 @@ console.log(
     elapsedMs: Date.now() - started,
     stops: plan.legs.length,
     narrativeCharacters: narrative.length,
+    finishReason,
   }),
 );

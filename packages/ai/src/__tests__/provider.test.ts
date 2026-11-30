@@ -37,6 +37,7 @@ describe('generic OpenAI-compatible revisions', () => {
     const result = await generateObject({
       schema: z.object({ title: z.string() }),
       prompt: 'Return an indoor itinerary title.',
+      maxOutputTokens: 512,
     });
     expect(result.object).toEqual({ title: 'Indoors' });
     expect(String(fetchMock.mock.calls[0]?.[0])).toBe(
@@ -44,6 +45,7 @@ describe('generic OpenAI-compatible revisions', () => {
     );
     const body = JSON.parse(fetchMock.mock.calls[0]?.[1].body);
     expect(body.response_format.type).toBe('json_schema');
+    expect(body.max_tokens).toBe(512);
     expect(
       body.messages.some((m: { content: string }) => m.content.includes('indoor itinerary')),
     ).toBe(true);
