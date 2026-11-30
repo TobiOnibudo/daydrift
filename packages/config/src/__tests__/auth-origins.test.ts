@@ -58,10 +58,10 @@ describe('trusted authentication origins', () => {
 });
 
 describe('infrastructure URL validation', () => {
-  it.each([{ DATABASE_URL: 'https://example.com/db' }, { REDIS_URL: 'https://example.com/cache' }])(
-    'rejects an unsupported infrastructure protocol %j',
-    async (extra) => {
-      await expect(configure(extra)).rejects.toThrow(/must use/);
-    },
-  );
+  it.each<Record<string, string>>([
+    { DATABASE_URL: 'https://example.com/db' },
+    { REDIS_URL: 'https://example.com/cache' },
+  ])('rejects an unsupported infrastructure protocol %j', async (extra) => {
+    await expect(configure(extra)).rejects.toThrow(/must use/);
+  });
 });
