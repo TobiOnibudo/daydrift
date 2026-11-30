@@ -1,9 +1,19 @@
-import { Bike, Car, ExternalLink, Footprints, Plus, Route, Sparkles } from 'lucide-react';
+import {
+  Bike,
+  Car,
+  ChevronDown,
+  ExternalLink,
+  Footprints,
+  Plus,
+  Route,
+  Sparkles,
+} from 'lucide-react';
 import { useId, useRef, useState, type ReactNode } from 'react';
 
 import type { TripEditor } from '../hooks/useTripEditor';
 import { googleRouteUrl } from '../lib/maps-links';
 import type { SharedApiTrip } from '../lib/types';
+import { cn } from '../lib/utils';
 
 import { GuideNote } from './GuideNote';
 import { ItineraryList } from './ItineraryList';
@@ -61,6 +71,8 @@ export function TripResultView({ trip, actions, back, editor, refine }: TripResu
   const [guideOpen, setGuideOpen] = useState(false);
   const guidePanelId = useId();
   const guideInputRef = useRef<HTMLTextAreaElement>(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const detailsId = useId();
 
   const swapping = picker?.swapId ? trip.legs.find((l) => l.placeId === picker.swapId) : undefined;
 
@@ -73,7 +85,7 @@ export function TripResultView({ trip, actions, back, editor, refine }: TripResu
 
   return (
     <article className="lg:fit-screen flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,27rem)_minmax(0,1fr)] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-6 lg:gap-y-3">
-      <header className="space-y-3 lg:col-start-1 lg:row-start-1">
+      <header className="space-y-2 sm:space-y-3 lg:col-start-1 lg:row-start-1">
         {back}
         <div className="space-y-1">
           <p className="text-secondary text-sm font-medium uppercase tracking-wider">
@@ -89,48 +101,72 @@ export function TripResultView({ trip, actions, back, editor, refine }: TripResu
             <Icon className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
             {label}
           </Badge>
-          {trip.totalDistanceKm ? (
-            <Badge variant="outline">
-              <Route className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-              {trip.totalDistanceKm.toFixed(1)} km{hasRoute ? '' : ' (straight line)'}
-            </Badge>
-          ) : null}
-          {trip.vibeTags.map((tag) => (
-            <Badge key={tag}>{tag}</Badge>
-          ))}
         </div>
 
-        {googleUrl && (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-muted-foreground text-sm">Take it with you:</span>
-            <a href={googleUrl} target="_blank" rel="noopener noreferrer" className={navLink}>
-              Open the route in Google Maps{' '}
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="sr-only">(opens the full route in a new tab)</span>
-            </a>
-          </div>
-        )}
+        <div className={cn('flex flex-wrap items-center gap-2', !refine && 'sm:hidden')}>
+          {refine && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={refine.pending}
+              aria-expanded={guideOpen}
+              aria-controls={guidePanelId}
+              onClick={() => {
+                setGuideOpen(true);
+                guideInputRef.current?.focus();
+              }}
+            >
+              <Sparkles aria-hidden="true" /> Ask your guide
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="sm:hidden"
+            aria-expanded={detailsOpen}
+            aria-controls={detailsId}
+            onClick={() => setDetailsOpen((open) => !open)}
+          >
+            Trip details
+            <ChevronDown
+              aria-hidden="true"
+              className={cn(
+                'transition-transform motion-reduce:transition-none',
+                detailsOpen && 'rotate-180',
+              )}
+            />
+          </Button>
+        </div>
 
-        {(actions || refine) && (
-          <div className="flex flex-wrap gap-2">
-            {refine && (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={refine.pending}
-                aria-expanded={guideOpen}
-                aria-controls={guidePanelId}
-                onClick={() => {
-                  setGuideOpen(true);
-                  guideInputRef.current?.focus();
-                }}
-              >
-                <Sparkles aria-hidden="true" /> Ask your guide
-              </Button>
-            )}
-            {actions}
-          </div>
-        )}
+        <div id={detailsId} className={cn('space-y-3 sm:block', !detailsOpen && 'hidden')}>
+          {trip.totalDistanceKm || trip.vibeTags.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {trip.totalDistanceKm ? (
+                <Badge variant="outline">
+                  <Route className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                  {trip.totalDistanceKm.toFixed(1)} km{hasRoute ? '' : ' (straight line)'}
+                </Badge>
+              ) : null}
+              {trip.vibeTags.map((tag) => (
+                <Badge key={tag}>{tag}</Badge>
+              ))}
+            </div>
+          ) : null}
+
+          {googleUrl && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-muted-foreground text-sm">Take it with you:</span>
+              <a href={googleUrl} target="_blank" rel="noopener noreferrer" className={navLink}>
+                Open the route in Google Maps{' '}
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="sr-only">(opens the full route in a new tab)</span>
+              </a>
+            </div>
+          )}
+
+          {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+        </div>
       </header>
 
       {/* Phones: the map pins to the top while the list scrolls under it. Desktop: full height. */}
