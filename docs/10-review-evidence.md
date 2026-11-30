@@ -2,6 +2,31 @@
 
 Each feature has a separate commit and stacked PR, assigned to TobiOnibudo. Review the diff against its named base and merge in stack order. Vercel deploys the complete branch, including preceding features. No PR was merged and no production schema migration was applied.
 
+## Review links
+
+Vercel created a deployment for every PR. The previews redirect unauthenticated requests to Vercel SSO, so open these links while signed in to the owning Vercel team. A deployment being Ready does not prove its database is migrated or its routing provider is configured. Use the latest commit checks in each PR for deployment and CI status.
+
+| Review item                       | Pull request                                           | Vercel preview                                                                                     |
+| --------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| 18: trusted auth origins          | [#26](https://github.com/TobiOnibudo/daydrift/pull/26) | [Open preview](https://daydrift-vercel-git-fix-trusted-au-f80e6d-tobionibudos-projects.vercel.app) |
+| 1: hybrid retrieval               | [#27](https://github.com/TobiOnibudo/daydrift/pull/27) | [Open preview](https://daydrift-vercel-git-feat-hybrid-pl-f07944-tobionibudos-projects.vercel.app) |
+| 2: geographic preferences         | [#28](https://github.com/TobiOnibudo/daydrift/pull/28) | [Open preview](https://daydrift-vercel-git-feat-geographi-3923db-tobionibudos-projects.vercel.app) |
+| 3: place categories               | [#29](https://github.com/TobiOnibudo/daydrift/pull/29) | [Open preview](https://daydrift-vercel-git-feat-place-cat-79fa29-tobionibudos-projects.vercel.app) |
+| 4: richer descriptions            | [#30](https://github.com/TobiOnibudo/daydrift/pull/30) | [Open preview](https://daydrift-vercel-git-feat-richer-pl-4c6d33-tobionibudos-projects.vercel.app) |
+| 6: OSM deduplication              | [#31](https://github.com/TobiOnibudo/daydrift/pull/31) | [Open preview](https://daydrift-vercel-git-fix-duplicate-51d948-tobionibudos-projects.vercel.app)  |
+| 5: interest coverage              | [#32](https://github.com/TobiOnibudo/daydrift/pull/32) | [Open preview](https://daydrift-vercel-git-feat-interest-9d42d6-tobionibudos-projects.vercel.app)  |
+| 7: one guest trip and transfer    | [#33](https://github.com/TobiOnibudo/daydrift/pull/33) | [Open preview](https://daydrift-vercel-git-feat-one-guest-trip-tobionibudos-projects.vercel.app)   |
+| 8: discoverable guide             | [#34](https://github.com/TobiOnibudo/daydrift/pull/34) | [Open preview](https://daydrift-vercel-git-feat-discovera-3d1a5b-tobionibudos-projects.vercel.app) |
+| 9–11: revision lifecycle          | [#35](https://github.com/TobiOnibudo/daydrift/pull/35) | [Open preview](https://daydrift-vercel-git-fix-visible-it-dae5e7-tobionibudos-projects.vercel.app) |
+| 17: bounded retries               | [#36](https://github.com/TobiOnibudo/daydrift/pull/36) | [Open preview](https://daydrift-vercel-git-fix-bounded-in-cdf459-tobionibudos-projects.vercel.app) |
+| 12: compact phone header          | [#37](https://github.com/TobiOnibudo/daydrift/pull/37) | [Open preview](https://daydrift-vercel-git-fix-compact-mo-d7e154-tobionibudos-projects.vercel.app) |
+| 14: routing configuration (draft) | [#38](https://github.com/TobiOnibudo/daydrift/pull/38) | [Open preview](https://daydrift-vercel-git-feat-managed-r-04e104-tobionibudos-projects.vercel.app) |
+| 16: seeding progress              | [#39](https://github.com/TobiOnibudo/daydrift/pull/39) | [Open preview](https://daydrift-vercel-git-feat-seeding-progress-tobionibudos-projects.vercel.app) |
+| 15: live AI verification (draft)  | [#40](https://github.com/TobiOnibudo/daydrift/pull/40) | [Open preview](https://daydrift-vercel-git-test-live-prov-df1b62-tobionibudos-projects.vercel.app) |
+| 13: theme and responsive QA       | [#41](https://github.com/TobiOnibudo/daydrift/pull/41) | [Open preview](https://daydrift-vercel-git-fix-theme-and-be2cb9-tobionibudos-projects.vercel.app)  |
+
+The combined stack passed 391 unit tests, workspace lint across 11 packages, and typechecking across 19 tasks before the final QA follow-ups. The committed main browser suite uses real PostgreSQL/Redis with mock AI in CI. Local database and Redis configuration could not run that whole suite; local browser evidence below uses explicit presentation fixtures. Individual PR CI results may differ because later PRs contain additional fixes found during review.
+
 ## Guest trip
 
 Three tests ran against a uniquely named temporary hosted PostgreSQL database with the committed migrations: two concurrent creates yield one trip; deletion does not reset the quota; conversion transfers ownership, deletes the anonymous user, and allows account users further trips. All passed, and the temporary database was dropped. Frontend/API unit tests also cover guest session creation, cache races, quota responses, signup navigation, and conversion guidance.
@@ -14,8 +39,10 @@ Local rendered checks used deterministic API fixtures at 375 and 1440 pixels in 
 
 `pnpm --filter @daydrift/e2e exec playwright test --config visual.config.ts` captures all screens plus signup, empty history, initial generation, revision, disconnected revision, and failed generation in both themes and sizes. These are presentation fixtures, not live AI/backend proof. CI uploads `visual-report` and test screenshots for review. The main end-to-end suite separately uses real PostgreSQL/Redis and mock AI for repeatable journeys.
 
+Follow-up rendered checks found and fixed a popup-selection race when switching between map stops. Selecting 2 → 3 → 2 now retains the active popup, closing the active popup clears selection, and keyboard directions controls remain usable. A 40px planner overflow at 1280×720 was corrected with existing spacing tokens; both 1270×720 and 1280×720 then had zero horizontal or vertical overflow. The main browser suite includes these regressions. Independent review checked the changes and rendered phone/laptop evidence.
+
 ## Operations
 
 Unreachable Redis producer rejected in 362ms during a local probe. Unit tests assert producer/worker retry policy, Overpass heartbeat cleanup/fallback/incomplete response handling, routing endpoints and malformed response rejection. Routing smoke deployment still requires a managed host and profile URLs; see `09-routing.md`.
 
-The real-provider revision command is `pnpm --filter @daydrift/core test:provider`. The local attempt reached configured Ollama but failed with ECONNREFUSED on port 11434. Other local provider env files have placeholders or no usable credentials. SDK compatibility tests pass through the real AI SDK with a simulated HTTP response; they do not constitute live model verification. A running Ollama or configured hosted provider is required to complete that check.
+The real-provider revision command is `pnpm --filter @daydrift/core test:provider`. The installed local Ollama server and llama3.2:3b model were used without downloading a model. One call returned a valid three-stop rain revision covering art, books, and coffee, but its narrative reached the timeout. A stricter run also timed out. Partial text is not accepted as success: the smoke check requires a successful stream finish and limits output tokens. Full live-provider verification remains pending. SDK compatibility tests pass through the actual AI SDK with a simulated HTTP response; those tests do not constitute live model verification.
