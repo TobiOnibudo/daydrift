@@ -138,15 +138,20 @@ describe('useTripEditor', () => {
     expect(sentIds(fetchMock, 1)).toEqual(['z', 'b']);
   });
 
-  it('will not go below the minimum or above the maximum number of stops', () => {
+  it('will not go below the minimum number of stops', () => {
     const small = setup(['a', 'b']);
     expect(small.result.current.canRemove).toBe(false);
     act(() => small.result.current.remove('a'));
 
-    const full = setup(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
-    expect(full.result.current.canAdd).toBe(false);
-    act(() => full.result.current.add('x'));
-
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it('allows adding beyond the former eight-stop cap', async () => {
+    const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+    fetchMock.mockResolvedValue(saved([...ids, 'x']));
+    const full = setup(ids);
+    expect(full.result.current.canAdd).toBe(true);
+    act(() => full.result.current.add('x'));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(sentIds(fetchMock)).toEqual([...ids, 'x']);
   });
 });
