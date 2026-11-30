@@ -1,4 +1,4 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 
 import { PlanForm } from '../components/PlanForm';
 import { SectionTitle } from '../components/SectionTitle';
@@ -19,8 +19,12 @@ export function PlanPage() {
   const guestTripLimit =
     create.error instanceof ApiError && create.error.code === 'GUEST_TRIP_LIMIT';
   const problem = create.error ? describeError(create.error) : null;
-  // A dead session is handled globally (redirect to sign in); don't also flash a form error.
-  const showProblem = problem && problem.kind !== 'session' && !guestTripLimit;
+  // This page is public for new guests, so an expired existing session needs its
+  // own redirect rather than relying on the protected-route guard.
+  if (problem?.kind === 'session') {
+    return <Navigate to="/auth" replace state={{ from: '/plan' }} />;
+  }
+  const showProblem = problem && !guestTripLimit;
 
   return (
     <div className="container max-w-5xl py-6 lg:py-4">
