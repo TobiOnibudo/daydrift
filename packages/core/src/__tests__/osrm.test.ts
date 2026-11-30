@@ -89,6 +89,8 @@ describe('fetchRoute', () => {
   });
   it('requires a configured production endpoint instead of a public router', async () => {
     vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('DATABASE_URL', 'postgresql://test:test@127.0.0.1:5432/test');
+    vi.stubEnv('REDIS_URL', 'redis://127.0.0.1:6379');
     vi.stubEnv('LLM_PROVIDER', 'openai');
     vi.stubEnv('OPENAI_API_KEY', 'test-key');
     vi.stubEnv('OSRM_WALKING_URL', '');
