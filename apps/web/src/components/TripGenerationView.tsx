@@ -1,5 +1,5 @@
 import { RotateCcw } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { useTripStream } from '../hooks/useTripStream';
 
@@ -34,7 +34,7 @@ export function TripGenerationView({
   revising = false,
   onFinished,
 }: TripGenerationViewProps) {
-  const stream = useTripStream(tripId);
+  const stream = useTripStream(tripId, onFinished);
   const [slow, setSlow] = useState(false);
 
   useEffect(() => {
@@ -43,16 +43,6 @@ export function TripGenerationView({
   }, [tripId]);
 
   const { phase, error } = stream;
-  // The latest callback is read when the stream ends, so a new function identity never re-reports.
-  const finished = useRef(onFinished);
-  useEffect(() => {
-    finished.current = onFinished;
-  }, [onFinished]);
-  useEffect(() => {
-    if (phase === 'complete') finished.current?.({ ok: true });
-    if (phase === 'failed') finished.current?.({ ok: false, message: error ?? '' });
-  }, [phase, error]);
-
   if (phase === 'disconnected') {
     return (
       <Card className="mb-4 space-y-3 p-4" role="status" aria-live="polite">
