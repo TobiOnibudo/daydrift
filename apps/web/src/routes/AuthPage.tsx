@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FocusEvent, type FormEvent } from 'react';
+import { useRef, useState, type FocusEvent, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
@@ -25,18 +25,17 @@ const FIELD_ORDER: FieldName[] = ['name', 'email', 'password'];
 
 export function AuthPage() {
   const location = useLocation();
+  return <AuthForm key={location.key} />;
+}
+
+function AuthForm() {
+  const location = useLocation();
   const navigationState = location.state as { from?: string; mode?: Mode } | null;
   const [mode, setMode] = useState<Mode>(navigationState?.mode === 'signup' ? 'signup' : 'signin');
   const [values, setValues] = useState({ name: '', email: '', password: '' });
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const formErrorRef = useRef<HTMLParagraphElement>(null);
-
-  useEffect(() => {
-    setMode(navigationState?.mode === 'signup' ? 'signup' : 'signin');
-    setErrors({});
-    setFormError(null);
-  }, [location.key, navigationState?.mode]);
 
   const { data: user } = useSession();
   const signIn = useSignIn();
