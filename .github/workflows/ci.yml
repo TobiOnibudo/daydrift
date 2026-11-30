@@ -49,10 +49,12 @@ jobs:
       - name: Integration tests (real Postgres and Redis)
         run: pnpm test:integration
       - name: Install browser for end-to-end tests
+        id: install_browser
         run: pnpm --filter @daydrift/e2e exec playwright install --with-deps chromium
       - name: End-to-end and accessibility tests
         run: pnpm --filter @daydrift/e2e e2e
       - name: Light/dark responsive screens and evidence
+        if: ${{ !cancelled() && steps.install_browser.outcome == 'success' }}
         run: pnpm --filter @daydrift/e2e exec playwright test --config visual.config.ts
       - name: Upload Playwright report
         if: always()
