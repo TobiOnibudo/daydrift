@@ -56,6 +56,10 @@ const envSchema = z.object({
   AUTH_SECRET: z.string().min(1).optional(), // REQUIRED — no default (v1 problem #5)
   BASE_URL: z.string().default('http://localhost:3000'),
   WEB_URL: z.string().default('http://localhost:5173'),
+  AUTH_TRUSTED_ORIGINS: z.string().optional(),
+  VERCEL_URL: z.string().optional(),
+  VERCEL_BRANCH_URL: z.string().optional(),
+  VERCEL_ENV: z.string().optional(),
 
   // Generic OpenAI-compatible providers use passthrough beyond the known enum.
   LLM_PROVIDER: z.string().optional(),
@@ -97,6 +101,41 @@ const definedEnv = Object.fromEntries(
 const env = envSchema.parse(definedEnv);
 
 const isProd = env.NODE_ENV === 'production';
+
+/** Exact HTTP origins only: no wildcards, paths, credentials, or inferred request hosts. */
+export function parseTrustedOrigins(values: string[]): string[] {
+  return [
+    ...new Set(
+      values.map((value) => {
+        const url = new URL(value.trim());
+        if (
+          !['http:', 'https:'].includes(url.protocol) ||
+          url.username ||
+          url.password ||
+          url.pathname !== '/' ||
+          url.search ||
+          url.hash ||
+          url.hostname.includes('*')
+        ) {
+          throw new Error('AUTH_TRUSTED_ORIGINS must contain exact HTTP(S) origins');
+        }
+        return url.origin;
+      }),
+    ),
+  ];
+}
+
+const previewUrl =
+  env.VERCEL === '1' && env.VERCEL_ENV === 'preview' && env.VERCEL_URL
+    ? `https://${env.VERCEL_URL}`
+    : undefined;
+const trustedOrigins = parseTrustedOrigins([
+  env.BASE_URL,
+  env.WEB_URL,
+  ...(env.AUTH_TRUSTED_ORIGINS?.split(',').filter((origin) => origin.trim()) ?? []),
+  ...(previewUrl ? [previewUrl] : []),
+  ...(env.VERCEL === '1' && env.VERCEL_BRANCH_URL ? [`https://${env.VERCEL_BRANCH_URL}`] : []),
+]);
 
 function fail(message: string): never {
   throw new Error(`[@daydrift/config] ${message}`);
@@ -165,7 +204,8 @@ export const config = Object.freeze({
   },
   auth: {
     secret: env.AUTH_SECRET,
-    baseUrl: env.BASE_URL,
+    baseUrl: previewUrl ?? env.BASE_URL,
+    trustedOrigins,
   },
   llm: {
     provider: providerEnum.safeParse(env.LLM_PROVIDER).success
