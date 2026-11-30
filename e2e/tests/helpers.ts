@@ -23,6 +23,7 @@ export async function planTrip(page: Page, interests = ['art']): Promise<void> {
     await page.getByRole('button', { name: interest, exact: true }).click();
   }
   await page.getByLabel('A couple of hours').check({ force: true });
+  await page.getByLabel('How many stops would you like?').fill('3');
   await page.getByRole('button', { name: 'Plan my trip' }).click();
   await expect(page).toHaveURL(/\/trips\/[0-9a-f-]{36}$/);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
