@@ -1,9 +1,11 @@
+import { config } from '@daydrift/config';
 import { db, places } from '@daydrift/db';
 import { createEmbedPlaceQueue } from '@daydrift/queue';
 import { and, eq, isNull } from 'drizzle-orm';
 
 import { invalidateCityPlacePool } from '../retrieval/cache.js';
 
+import { createManagedEmbedPlaceQueue } from './managed-embed-queue.js';
 import { capByCategory, mapOverpassToPlace, placeEmbeddingText } from './mapping.js';
 import type { PlaceInsert } from './mapping.js';
 import { fetchPlacesFromOverpass, type BoundingBox } from './overpass.js';
@@ -55,7 +57,9 @@ export async function seedCity(city: CityDefinition): Promise<SeedResult> {
     .from(places)
     .where(and(eq(places.city, cityKey), isNull(places.embedding)));
 
-  const queue = createEmbedPlaceQueue();
+  // Vercel functions cannot host a persistent BullMQ worker, so seed requests there
+  // publish directly to the matching Vercel Queue consumer.
+  const queue = config.isVercel ? createManagedEmbedPlaceQueue() : createEmbedPlaceQueue();
   try {
     await queue.addBulk(
       pending.map((p) => ({

@@ -1,15 +1,14 @@
-import { QueueClient, type MessageMetadata } from '@vercel/queue';
 import { closeRedis } from '@daydrift/core';
 import type { AiPlanJobData } from '@daydrift/queue';
-
 import { createTripEventPublisher } from '@daydrift/worker/events';
 import { logger } from '@daydrift/worker/logger';
 import { createAiPlanProcessor } from '@daydrift/worker/processors/ai-plan';
 import { createAiPlanDeps } from '@daydrift/worker/processors/deps';
+import { QueueClient, type MessageMetadata } from '@vercel/queue';
 
 const queue = new QueueClient();
 
-/** Vercel's private queue consumer for AI itinerary generation. */
+/** Managed queue consumer for AI itinerary generation. */
 export default queue.handleNodeCallback<AiPlanJobData>(
   async (message, metadata: MessageMetadata) => {
     const publisher = createTripEventPublisher();
