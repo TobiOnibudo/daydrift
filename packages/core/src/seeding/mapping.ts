@@ -23,8 +23,11 @@ function inferCategory(tags: Record<string, string>): PlaceCategory | null {
       return 'restaurant';
     case 'theatre':
     case 'cinema':
+    case 'music_venue':
     case 'arts_centre':
       return 'theatre';
+    case 'library':
+      return 'library';
     case 'marketplace':
       return 'market';
   }
@@ -35,12 +38,15 @@ function inferCategory(tags: Record<string, string>): PlaceCategory | null {
       return 'gallery';
     case 'viewpoint':
       return 'viewpoint';
+    case 'artwork':
     case 'attraction':
     case 'zoo':
     case 'aquarium':
       return 'landmark';
   }
-  if (tags.leisure === 'park' || tags.leisure === 'garden') return 'park';
+  if (tags.shop === 'books') return 'bookstore';
+  if (tags.shop === 'bakery') return 'bakery';
+  if (['park', 'garden', 'nature_reserve'].includes(tags.leisure ?? '')) return 'park';
   if (tags.historic) return 'landmark';
   return null;
 }
@@ -51,7 +57,7 @@ const humanize = (s: string) => s.replace(/_/g, ' ');
 function describe(tags: Record<string, string>): string {
   if (tags['description:en'] ?? tags.description)
     return (tags['description:en'] ?? tags.description) as string;
-  const kind = tags.amenity ?? tags.tourism ?? tags.leisure ?? tags.historic ?? '';
+  const kind = tags.amenity ?? tags.tourism ?? tags.leisure ?? tags.historic ?? tags.shop ?? '';
   const cuisine = tags.cuisine ? `${humanize(tags.cuisine).replace(/;/g, ', ')} ` : '';
   return `${cuisine}${kind === 'yes' ? 'historic site' : humanize(kind)}`.trim();
 }

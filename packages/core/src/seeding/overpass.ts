@@ -34,9 +34,10 @@ export function buildOverpassQuery(bbox: BoundingBox): string {
   const box = `${bbox.south},${bbox.west},${bbox.north},${bbox.east}`;
   return `[out:json][timeout:90];
 (
-  nwr["tourism"~"^(attraction|museum|gallery|viewpoint|zoo|aquarium)$"]["name"](${box});
-  nwr["amenity"~"^(restaurant|cafe|pub|bar|theatre|cinema|arts_centre|marketplace)$"]["name"](${box});
-  nwr["leisure"~"^(park|garden)$"]["name"](${box});
+  nwr["tourism"~"^(attraction|museum|gallery|viewpoint|zoo|aquarium|artwork)$"]["name"](${box});
+  nwr["amenity"~"^(restaurant|cafe|pub|bar|theatre|cinema|arts_centre|marketplace|library|music_venue)$"]["name"](${box});
+  nwr["leisure"~"^(park|garden|nature_reserve)$"]["name"](${box});
+  nwr["shop"~"^(books|bakery)$"]["name"](${box});
   nwr["historic"]["name"](${box});
 );
 out center tags;`;

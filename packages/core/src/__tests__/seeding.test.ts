@@ -23,6 +23,12 @@ const osm = (tags: Record<string, string>, id = 1): OverpassPlace => ({
 describe('mapOverpassToPlace', () => {
   it.each([
     [{ amenity: 'cafe' }, 'cafe'],
+    [{ shop: 'books' }, 'bookstore'],
+    [{ shop: 'bakery' }, 'bakery'],
+    [{ amenity: 'library' }, 'library'],
+    [{ amenity: 'music_venue' }, 'theatre'],
+    [{ leisure: 'nature_reserve' }, 'park'],
+    [{ tourism: 'artwork' }, 'landmark'],
     [{ amenity: 'pub' }, 'restaurant'],
     [{ amenity: 'theatre' }, 'theatre'],
     [{ amenity: 'marketplace' }, 'market'],
@@ -38,7 +44,7 @@ describe('mapOverpassToPlace', () => {
 
   it('skips unnamed and unmapped places', () => {
     expect(mapOverpassToPlace(osm({ amenity: 'cafe' }), 'Toronto')).toBeNull();
-    expect(mapOverpassToPlace(osm({ name: 'X', shop: 'bakery' }), 'Toronto')).toBeNull();
+    expect(mapOverpassToPlace(osm({ name: 'X', shop: 'car_repair' }), 'Toronto')).toBeNull();
   });
 
   it('builds a namespaced osmId, lowercases the city and synthesizes a description', () => {
