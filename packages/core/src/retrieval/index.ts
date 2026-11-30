@@ -3,9 +3,10 @@ import type { CreateTripInput, Place } from '@daydrift/types';
 
 import { getCityPlacePool, setCityPlacePool } from './cache.js';
 import { selectDiverseCandidates } from './diversity.js';
+import { fuseRankings } from './hybrid.js';
 import { buildSearchQuery } from './query-builder.js';
 import { scoreWithLexicalBoost } from './scoring.js';
-import { loadCityPool, vectorSearch } from './vector-search.js';
+import { keywordSearch, loadCityPool, vectorSearch } from './vector-search.js';
 
 export const VECTOR_TOP_K = 50;
 export const MIN_CANDIDATE_POOL = 20;
@@ -20,13 +21,17 @@ export const CANDIDATE_LIMIT = 15;
 export async function searchCandidatePlaces(input: CreateTripInput): Promise<Place[]> {
   const queryEmbedding = await embed(buildSearchQuery(input));
   const wanted = Math.max(CANDIDATE_LIMIT, input.stopCount ?? CANDIDATE_LIMIT);
-  let results = await vectorSearch(queryEmbedding, input.city, Math.max(VECTOR_TOP_K, wanted));
+  const [semantic, lexical] = await Promise.all([
+    vectorSearch(queryEmbedding, input.city, Math.max(VECTOR_TOP_K, wanted)),
+    keywordSearch(input.city, input.interests, Math.max(VECTOR_TOP_K, wanted)),
+  ]);
+  let results = fuseRankings([semantic, lexical]);
 
   if (results.length < Math.max(MIN_CANDIDATE_POOL, wanted)) {
-    let pool = await getCityPlacePool(input.city);
+    let pool = await getCityPlacePool(input.city).catch(() => null);
     if (!pool) {
       pool = await loadCityPool(input.city);
-      if (pool.length > 0) await setCityPlacePool(input.city, pool);
+      if (pool.length > 0) await setCityPlacePool(input.city, pool).catch(() => undefined);
     }
     const seen = new Set(results.map((p) => p.id));
     results = [...results, ...pool.filter((p) => !seen.has(p.id))];
