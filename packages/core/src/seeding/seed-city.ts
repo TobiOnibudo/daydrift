@@ -1,7 +1,7 @@
 import { config } from '@daydrift/config';
 import { db, places } from '@daydrift/db';
 import { createEmbedPlaceQueue } from '@daydrift/queue';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 
 import { invalidateCityPlacePool } from '../retrieval/cache.js';
 
@@ -19,6 +19,7 @@ export interface SeedResult {
   fetched: number;
   kept: number;
   inserted: number;
+  updated: number;
   embeddingJobs: number;
 }
 
@@ -36,14 +37,27 @@ export async function seedCity(city: CityDefinition): Promise<SeedResult> {
   const kept = capByCategory(fetched.flatMap((osm) => mapOverpassToPlace(osm, city.name) ?? []));
 
   let inserted = 0;
+  let updated = 0;
   for (let i = 0; i < kept.length; i += INSERT_CHUNK) {
     const rows: PlaceInsert[] = kept.slice(i, i + INSERT_CHUNK);
     const result = await db
       .insert(places)
       .values(rows)
-      .onConflictDoNothing({ target: [places.osmId, places.city] })
-      .returning({ id: places.id });
-    inserted += result.length;
+      .onConflictDoUpdate({
+        target: [places.osmId, places.city],
+        set: {
+          name: sql`excluded.name`,
+          category: sql`excluded.category`,
+          description: sql`excluded.description`,
+          tags: sql`excluded.tags`,
+          lat: sql`excluded.lat`,
+          lng: sql`excluded.lng`,
+          embedding: sql`case when ${places.name} is distinct from excluded.name or ${places.category} is distinct from excluded.category or ${places.description} is distinct from excluded.description or ${places.tags} is distinct from excluded.tags then null else ${places.embedding} end`,
+        },
+      })
+      .returning({ id: places.id, inserted: sql<boolean>`(xmax = 0)` });
+    inserted += result.filter((row) => row.inserted).length;
+    updated += result.filter((row) => !row.inserted).length;
   }
 
   const pending = await db
@@ -74,5 +88,11 @@ export async function seedCity(city: CityDefinition): Promise<SeedResult> {
 
   await invalidateCityPlacePool(cityKey);
 
-  return { fetched: fetched.length, kept: kept.length, inserted, embeddingJobs: pending.length };
+  return {
+    fetched: fetched.length,
+    kept: kept.length,
+    inserted,
+    updated,
+    embeddingJobs: pending.length,
+  };
 }
