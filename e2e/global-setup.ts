@@ -76,6 +76,8 @@ function start(name: string, script: string): ChildProcess {
     env: serverEnv,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
+  // Drain normal logs so a full pipe cannot block the API or worker during long suites.
+  child.stdout?.resume();
   child.stderr?.on('data', (d: Buffer) => process.stderr.write(`[${name}] ${d}`));
   child.on('exit', (code) => code && console.error(`[${name}] exited with code ${code}`));
   children.push(child);

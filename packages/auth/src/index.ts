@@ -32,13 +32,13 @@ export const auth = betterAuth({
   secret: config.auth.secret,
   baseURL: config.auth.baseUrl,
   basePath: '/api/v1/auth',
-  trustedOrigins: [config.webUrl],
+  trustedOrigins: config.auth.trustedOrigins,
   emailAndPassword: { enabled: true },
 
   advanced: {
     defaultCookieAttributes: {
-      sameSite: 'none',
-      secure: true,
+      sameSite: config.nodeEnv === 'production' ? 'none' : 'lax',
+      secure: config.nodeEnv === 'production',
       httpOnly: true,
     },
   },
