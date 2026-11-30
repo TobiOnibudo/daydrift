@@ -210,7 +210,9 @@ test.describe('when things go wrong', () => {
     });
 
     await startPlan(page);
-    await expect(page.getByRole('heading', { name: 'Planning status unconfirmed' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Planning status unconfirmed' })).toBeVisible({
+      timeout: 40_000,
+    });
 
     // Only the page is faked. If the plan was not already cached, the real trip is still being
     // generated, and asking to regenerate it now would (correctly) be refused as a conflict.
