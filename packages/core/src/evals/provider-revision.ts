@@ -36,6 +36,14 @@ const input = {
 const instruction =
   "It's raining. Replace every outdoor stop with an indoor option; keep the cafe, include art and books, exactly three stops.";
 const started = Date.now();
+console.log(
+  JSON.stringify({
+    phase: 'structured-revision',
+    provider: config.llm.provider,
+    model: config.llm.model,
+    timeoutMs: config.llm.timeoutMs,
+  }),
+);
 const generated = await generateObject({
   schema: ItineraryOutputSchema,
   prompt: buildRefinePrompt(
@@ -61,6 +69,7 @@ for (const place of candidates.slice(1))
   );
 assert.deepEqual(plan.legs.map((l) => l.order).sort(), [1, 2, 3]);
 let narrative = '';
+console.log(JSON.stringify({ phase: 'streaming-narrative', elapsedMs: Date.now() - started }));
 for await (const token of streamText({
   prompt: buildNarrativePrompt(plan, candidates, instruction),
 }).textStream)
