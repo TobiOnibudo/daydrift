@@ -43,7 +43,7 @@ export function createAiPlanQueue(): Queue<
   string
 > {
   return new Queue<AiPlanJobData, unknown, string, AiPlanJobData, unknown, string>(AI_PLAN_QUEUE, {
-    connection: createRedisConnection(),
+    connection: createRedisConnection('producer'),
     defaultJobOptions: DEFAULT_JOB_OPTS,
   });
 }
@@ -60,6 +60,6 @@ export function createAiPlanWorker(
   });
 }
 
-export { createRedisConnection } from './connection.js';
+export { createRedisConnection, redisConnectionOptions } from './connection.js';
 export * from './queues/embed-place.js';
 export type { EmbedPlaceJobData } from './queues/embed-place.js';

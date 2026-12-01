@@ -1,5 +1,7 @@
 import type { PlaceCategory } from '@daydrift/types';
 
+import { deduplicateVenues } from '../place-identity.js';
+
 import type { OverpassPlace } from './overpass.js';
 
 export interface PlaceInsert {
@@ -23,8 +25,11 @@ function inferCategory(tags: Record<string, string>): PlaceCategory | null {
       return 'restaurant';
     case 'theatre':
     case 'cinema':
+    case 'music_venue':
     case 'arts_centre':
       return 'theatre';
+    case 'library':
+      return 'library';
     case 'marketplace':
       return 'market';
   }
@@ -35,25 +40,46 @@ function inferCategory(tags: Record<string, string>): PlaceCategory | null {
       return 'gallery';
     case 'viewpoint':
       return 'viewpoint';
+    case 'artwork':
     case 'attraction':
     case 'zoo':
     case 'aquarium':
       return 'landmark';
   }
-  if (tags.leisure === 'park' || tags.leisure === 'garden') return 'park';
+  if (tags.shop === 'books') return 'bookstore';
+  if (tags.shop === 'bakery') return 'bakery';
+  if (['park', 'garden', 'nature_reserve'].includes(tags.leisure ?? '')) return 'park';
   if (tags.historic) return 'landmark';
   return null;
 }
 
 const humanize = (s: string) => s.replace(/_/g, ' ');
 
-/** Prefer the OSM description; otherwise synthesize a short label like "pizza restaurant". */
-function describe(tags: Record<string, string>): string {
-  if (tags['description:en'] ?? tags.description)
-    return (tags['description:en'] ?? tags.description) as string;
-  const kind = tags.amenity ?? tags.tourism ?? tags.leisure ?? tags.historic ?? '';
-  const cuisine = tags.cuisine ? `${humanize(tags.cuisine).replace(/;/g, ', ')} ` : '';
-  return `${cuisine}${kind === 'yes' ? 'historic site' : humanize(kind)}`.trim();
+/** Enrich sparse descriptions with recorded OSM facts; never invent amenities or reviews. */
+export function describePlace(tags: Record<string, string>): string {
+  const explicit = (tags['description:en'] ?? tags.description)?.trim();
+  const kind = tags.amenity ?? tags.tourism ?? tags.leisure ?? tags.historic ?? tags.shop ?? '';
+  const cuisine = tags.cuisine ? humanize(tags.cuisine).replace(/;/g, ', ') + ' ' : '';
+  const base = explicit || (cuisine + (kind === 'yes' ? 'historic site' : humanize(kind))).trim();
+  if (explicit && explicit.length >= 160) return explicit;
+  const facts: string[] = [];
+  const district = tags['addr:suburb'] ?? tags['addr:neighbourhood'] ?? tags['addr:district'];
+  const street = tags['addr:street'];
+  if (street || district)
+    facts.push(
+      'Located ' +
+        [street && 'on ' + street, district && 'in ' + district].filter(Boolean).join(' '),
+    );
+  if (tags.museum) facts.push(humanize(tags.museum) + ' museum collection');
+  if (tags.books) facts.push('Books: ' + humanize(tags.books).replace(/;/g, ', '));
+  if (tags.second_hand === 'yes') facts.push('Sells second-hand items');
+  if (tags.outdoor_seating === 'yes') facts.push('Outdoor seating');
+  if (tags.wheelchair === 'yes') facts.push('Wheelchair accessible');
+  if (tags.wheelchair === 'no') facts.push('No wheelchair access recorded');
+  if (tags.fee === 'no') facts.push('Free admission');
+  if (tags.opening_hours && tags.opening_hours.length < 100)
+    facts.push('Opening hours: ' + tags.opening_hours);
+  return [base, ...facts].filter(Boolean).join('. ').replace(/\s+/g, ' ').trim();
 }
 
 export function mapOverpassToPlace(osm: OverpassPlace, cityName: string): PlaceInsert | null {
@@ -68,7 +94,7 @@ export function mapOverpassToPlace(osm: OverpassPlace, cityName: string): PlaceI
     name,
     city: cityName.trim().toLowerCase(),
     category,
-    description: describe(osm.tags) || null,
+    description: describePlace(osm.tags) || null,
     lat: osm.lat,
     lng: osm.lon,
     tags: osm.tags,
@@ -96,7 +122,7 @@ export function capByCategory(
   places: PlaceInsert[],
   caps: Partial<Record<PlaceCategory, number>> = DEFAULT_CATEGORY_CAPS,
 ): PlaceInsert[] {
-  const unique = [...new Map(places.map((p) => [p.osmId, p])).values()];
+  const unique = deduplicateVenues(places);
   const ranked = unique.sort((a, b) => richness(b) - richness(a));
 
   const counts = new Map<PlaceCategory, number>();
@@ -117,7 +143,20 @@ export function placeEmbeddingText(p: {
   tags: unknown;
 }): string {
   const tags = (p.tags ?? {}) as Record<string, string>;
-  const parts = [p.name, p.category, p.description, tags.cuisine, tags.historic, tags.tourism];
+  const parts = [
+    p.name,
+    p.category,
+    p.description,
+    tags.cuisine,
+    tags.historic,
+    tags.tourism,
+    tags.shop,
+    tags.books,
+    tags.museum,
+    tags['addr:suburb'],
+    tags['addr:neighbourhood'],
+    tags['addr:street'],
+  ];
   return [...new Set(parts.filter((s): s is string => Boolean(s && s !== 'yes')))]
     .map(humanize)
     .join('. ');

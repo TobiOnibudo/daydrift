@@ -12,3 +12,5 @@ On Vercel previews, hosting-provided `VERCEL_URL` becomes the auth base URL and
 is trusted together with `VERCEL_BRANCH_URL`. These are explicit deployment
 hosts; arbitrary `*.vercel.app` hosts are never trusted. Configure preview
 environment variables in Vercel separately from production.
+
+Infrastructure URLs must use PostgreSQL (`postgres:`/`postgresql:`) or Redis (`redis:`/`rediss:`) schemes. Invalid configuration fails before requests. Redis request clients use a 5-second connect limit, 10-second command limit, one request retry and at most three reconnects; blocking workers retain their required per-request policy. Database connections have a 5-second connect limit. SSE transport errors report unconfirmed status rather than failed trip generation.

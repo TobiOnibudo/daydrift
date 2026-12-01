@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   capByCategory,
+  describePlace,
   mapOverpassToPlace,
   placeEmbeddingText,
   type PlaceInsert,
@@ -23,6 +24,12 @@ const osm = (tags: Record<string, string>, id = 1): OverpassPlace => ({
 describe('mapOverpassToPlace', () => {
   it.each([
     [{ amenity: 'cafe' }, 'cafe'],
+    [{ shop: 'books' }, 'bookstore'],
+    [{ shop: 'bakery' }, 'bakery'],
+    [{ amenity: 'library' }, 'library'],
+    [{ amenity: 'music_venue' }, 'theatre'],
+    [{ leisure: 'nature_reserve' }, 'park'],
+    [{ tourism: 'artwork' }, 'landmark'],
     [{ amenity: 'pub' }, 'restaurant'],
     [{ amenity: 'theatre' }, 'theatre'],
     [{ amenity: 'marketplace' }, 'market'],
@@ -38,7 +45,7 @@ describe('mapOverpassToPlace', () => {
 
   it('skips unnamed and unmapped places', () => {
     expect(mapOverpassToPlace(osm({ amenity: 'cafe' }), 'Toronto')).toBeNull();
-    expect(mapOverpassToPlace(osm({ name: 'X', shop: 'bakery' }), 'Toronto')).toBeNull();
+    expect(mapOverpassToPlace(osm({ name: 'X', shop: 'car_repair' }), 'Toronto')).toBeNull();
   });
 
   it('builds a namespaced osmId, lowercases the city and synthesizes a description', () => {
@@ -124,5 +131,37 @@ describe('overpass helpers', () => {
       ],
     });
     expect(parsed).toEqual([{ id: 1, lat: 1, lon: 2, tags: { name: 'A' }, type: 'way' }]);
+  });
+});
+
+describe('fact-based description enrichment', () => {
+  it('adds recorded location, subject and access facts to sparse labels', () => {
+    const description = describePlace({
+      shop: 'books',
+      books: 'art;history',
+      second_hand: 'yes',
+      'addr:suburb': 'Kensington Market',
+      wheelchair: 'yes',
+    });
+    expect(description).toContain('art, history');
+    expect(description).toContain('Kensington Market');
+    expect(description).toContain('second-hand');
+    expect(description).toContain('Wheelchair accessible');
+  });
+  it('retains explicit descriptions and adds no unsupported praise', () => {
+    expect(describePlace({ tourism: 'museum', description: 'Local history', fee: 'no' })).toBe(
+      'Local history. Free admission',
+    );
+    expect(describePlace({ amenity: 'cafe' })).toBe('cafe');
+  });
+  it('embeds category details and neighbourhood context', () => {
+    expect(
+      placeEmbeddingText({
+        name: 'Bookshop',
+        category: 'bookstore',
+        description: null,
+        tags: { books: 'history', 'addr:suburb': 'Kensington' },
+      }),
+    ).toContain('Kensington');
   });
 });

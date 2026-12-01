@@ -68,9 +68,13 @@ describe('TripGenerationView', () => {
 });
 
 describe('TripGenerationView while revising', () => {
-  it('says the guide is rethinking the day', () => {
+  it('uses compact revision progress without replacing the existing itinerary with skeletons', () => {
     renderWithProviders(<TripGenerationView tripId="t1" onRetry={vi.fn()} revising />);
-    expect(screen.getByText(/rethinking the day/i)).toBeInTheDocument();
+    expect(screen.getByText(/updating your day/i)).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Trip revision progress' })).toBeInTheDocument();
+    expect(screen.getByText('Revising your itinerary')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Preparing your itinerary')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/your guide is writing/i)).not.toBeInTheDocument();
   });
 
   it('reports a failure instead of offering to replan, since the trip is unchanged', () => {
@@ -95,5 +99,29 @@ describe('TripGenerationView while revising', () => {
 
     expect(onFinished).toHaveBeenCalledOnce();
     expect(onFinished).toHaveBeenCalledWith({ ok: true });
+  });
+
+  it('does not report a failed revision when the connection closes after a reload', async () => {
+    const onFinished = vi.fn();
+    const onReconnect = vi.fn();
+    const onRetry = vi.fn();
+    renderWithProviders(
+      <TripGenerationView
+        tripId="t1"
+        onRetry={onRetry}
+        onReconnect={onReconnect}
+        revising
+        onFinished={onFinished}
+      />,
+    );
+    act(() => MockEventSource.last.fail(MockEventSource.CLOSED));
+
+    expect(screen.getByRole('status')).toHaveTextContent('Revision status unconfirmed');
+    expect(screen.getByRole('status')).toHaveTextContent('Your saved itinerary is still visible');
+    expect(screen.queryByText(/unchanged/i)).not.toBeInTheDocument();
+    expect(onFinished).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Check status' }));
+    expect(onReconnect).toHaveBeenCalledOnce();
+    expect(onRetry).not.toHaveBeenCalled();
   });
 });
