@@ -17,6 +17,9 @@ export const PlaceCategorySchema = z.enum([
   'viewpoint',
   'theatre',
   'landmark',
+  'bookstore',
+  'library',
+  'bakery',
 ]);
 export type PlaceCategory = z.infer<typeof PlaceCategorySchema>;
 
