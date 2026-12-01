@@ -90,8 +90,8 @@ export function LandingPage() {
               transition={{ delay: 0.85 }}
             >
               <Button asChild size="lg" className="group">
-                <Link to={user ? '/plan' : '/auth'}>
-                  {user ? 'Plan a trip' : 'Get started'}
+                <Link to="/plan">
+                  {user ? 'Plan a trip' : 'Try a guest trip'}
                   <ArrowRight
                     className="transition-transform duration-200 group-hover:translate-x-1"
                     aria-hidden="true"

@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 
-import { db, trips } from '@daydrift/db';
+import { db, trips, user } from '@daydrift/db';
 import {
   MIN_STOP_COUNT,
   type CreateTripInput,
@@ -56,30 +56,49 @@ const resultColumns = (result: TripResult) => ({
   narrative: result.narrative ?? null,
 });
 
+export class GuestTripLimitError extends Error {
+  constructor() {
+    super('Create an account to plan another trip and keep your guest trip.');
+  }
+}
+
 /** Insert a trip for `userId`; pass a cached `result` to create it already complete. */
 export async function insertTrip(args: {
   userId: string;
   input: CreateTripInput;
   inputHash: string;
   result?: TripResult;
+  guest?: boolean;
 }): Promise<Trip> {
-  const [row] = await db
-    .insert(trips)
-    .values({
-      userId: args.userId,
-      city: args.input.city,
-      interests: args.input.interests,
-      duration: args.input.duration,
-      travelMode: args.input.travelMode,
-      stopCount: args.input.stopCount,
-      locationPreference: args.input.locationPreference,
-      inputHash: args.inputHash,
-      status: args.result ? 'complete' : 'pending',
-      ...(args.result ? resultColumns(args.result) : {}),
-    })
-    .returning();
-  if (!row) throw new Error('Failed to insert trip');
-  return tripFromRow(row);
+  return db.transaction(async (tx) => {
+    if (args.guest) {
+      const reserved = await tx
+        .update(user)
+        .set({ guestTripUsed: true })
+        .where(
+          and(eq(user.id, args.userId), eq(user.isAnonymous, true), eq(user.guestTripUsed, false)),
+        )
+        .returning({ id: user.id });
+      if (!reserved.length) throw new GuestTripLimitError();
+    }
+    const [row] = await tx
+      .insert(trips)
+      .values({
+        userId: args.userId,
+        city: args.input.city,
+        interests: args.input.interests,
+        duration: args.input.duration,
+        travelMode: args.input.travelMode,
+        stopCount: args.input.stopCount,
+        locationPreference: args.input.locationPreference,
+        inputHash: args.inputHash,
+        status: args.result ? 'complete' : 'pending',
+        ...(args.result ? resultColumns(args.result) : {}),
+      })
+      .returning();
+    if (!row) throw new Error('Failed to insert trip');
+    return tripFromRow(row);
+  });
 }
 
 /** Mark a pending/processing trip as processing. False if it is gone or already finished. */

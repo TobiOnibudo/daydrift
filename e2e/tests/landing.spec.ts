@@ -16,9 +16,9 @@ test.describe('landing page', () => {
     await expect(stops.first()).toContainText('10:45');
   });
 
-  test('the main call to action leads to sign-in for a visitor', async ({ page }) => {
+  test('the main call to action lets a visitor plan a guest trip', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('link', { name: 'Get started' }).click();
-    await expect(page).toHaveURL(/\/auth$/);
+    await page.getByRole('link', { name: 'Try a guest trip' }).click();
+    await expect(page).toHaveURL(/\/plan$/);
   });
 });

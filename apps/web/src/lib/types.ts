@@ -19,6 +19,7 @@ export interface CitySummary {
 }
 
 export interface SessionUser {
+  isAnonymous?: boolean;
   id: string;
   name: string;
   email: string;
