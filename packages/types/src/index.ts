@@ -37,7 +37,7 @@ export const PlaceSchema = z.object({
   lat: z.number(),
   lng: z.number(),
   osmId: z.string().nullable().optional(),
-  tags: z.record(z.unknown()).nullable().optional(),
+  tags: z.record(z.string(), z.unknown()).nullable().optional(),
   embedding: EmbeddingSchema.nullable().optional(),
   createdAt: z.date(),
 });
