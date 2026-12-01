@@ -1,7 +1,7 @@
 import { Queue, Worker } from 'bullmq';
 import type { Processor, WorkerOptions } from 'bullmq';
 
-import { createRedisConnection } from '../connection.js';
+import { bullmqConnectionOptions } from '../connection.js';
 
 export const EMBED_PLACE_QUEUE = 'embed-place' as const;
 
@@ -29,7 +29,7 @@ export function createEmbedPlaceQueue(): Queue<
   return new Queue<EmbedPlaceJobData, unknown, string, EmbedPlaceJobData, unknown, string>(
     EMBED_PLACE_QUEUE,
     {
-      connection: createRedisConnection('producer'),
+      connection: bullmqConnectionOptions('producer'),
       defaultJobOptions: DEFAULT_JOB_OPTS,
     },
   );
@@ -41,7 +41,7 @@ export function createEmbedPlaceWorker(
   opts: Partial<WorkerOptions> = {},
 ): Worker<EmbedPlaceJobData> {
   return new Worker<EmbedPlaceJobData>(EMBED_PLACE_QUEUE, processor, {
-    connection: createRedisConnection(),
+    connection: bullmqConnectionOptions('worker'),
     concurrency: 4,
     ...opts,
   });
