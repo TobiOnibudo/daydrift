@@ -17,6 +17,9 @@ export const PlaceCategorySchema = z.enum([
   'viewpoint',
   'theatre',
   'landmark',
+  'bookstore',
+  'library',
+  'bakery',
 ]);
 export type PlaceCategory = z.infer<typeof PlaceCategorySchema>;
 
@@ -129,6 +132,7 @@ export const TripEventSchema = z.discriminatedUnion('event', [
   z.object({ event: z.literal('token'), data: z.object({ text: z.string() }) }),
   z.object({ event: z.literal('complete'), data: z.object({ trip: TripSchema }) }),
   z.object({ event: z.literal('failed'), data: z.object({ message: z.string() }) }),
+  z.object({ event: z.literal('disconnected'), data: z.object({ message: z.string() }) }),
 ]);
 export type TripEvent = z.infer<typeof TripEventSchema>;
 

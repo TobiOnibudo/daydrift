@@ -9,14 +9,16 @@ interface SessionResponse {
   user: SessionUser;
 }
 
+export async function fetchSessionUser(): Promise<SessionUser | null> {
+  const result = await fetchJson<SessionResponse | null>('/auth/get-session');
+  return result?.user ?? null;
+}
+
 /** The signed-in user, or null. Better Auth answers 200 with a null body when signed out. */
 export function useSession() {
   return useQuery({
     queryKey: SESSION_KEY,
-    queryFn: async () => {
-      const result = await fetchJson<SessionResponse | null>('/auth/get-session');
-      return result?.user ?? null;
-    },
+    queryFn: fetchSessionUser,
     staleTime: 5 * 60_000,
     retry: false,
   });

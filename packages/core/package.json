@@ -19,6 +19,7 @@
     "test": "vitest run",
     "seed": "tsx src/seeding/cli.ts",
     "eval": "tsx src/evals/cli.ts",
+    "test:provider": "tsx src/evals/provider-revision.ts",
     "test:integration": "vitest run --config vitest.integration.config.ts"
   },
   "dependencies": {

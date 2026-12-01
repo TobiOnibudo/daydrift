@@ -37,6 +37,7 @@ export interface GenerateObjectOptions<T> {
   schema: z.ZodType<T>;
   prompt: string;
   system?: string;
+  maxOutputTokens?: number;
 }
 
 /** Generate a Zod-validated structured object (e.g. the itinerary plan). */
@@ -46,6 +47,7 @@ export async function generateObject<T>(opts: GenerateObjectOptions<T>) {
     output: Output.object({ schema: opts.schema }),
     prompt: opts.prompt,
     system: opts.system,
+    maxOutputTokens: opts.maxOutputTokens,
     ...llmLimits(),
   });
   return { object: output };
@@ -54,6 +56,7 @@ export async function generateObject<T>(opts: GenerateObjectOptions<T>) {
 export interface StreamTextOptions {
   prompt: string;
   system?: string;
+  maxOutputTokens?: number;
 }
 
 /** Stream narrative text tokens for perceived performance over SSE. */
@@ -62,6 +65,7 @@ export function streamText(opts: StreamTextOptions): ReturnType<typeof aiStreamT
     model: getLanguageModel(),
     prompt: opts.prompt,
     system: opts.system,
+    maxOutputTokens: opts.maxOutputTokens,
     ...llmLimits(),
   });
 }
