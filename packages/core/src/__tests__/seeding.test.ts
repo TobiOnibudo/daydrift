@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   capByCategory,
+  describePlace,
   mapOverpassToPlace,
   placeEmbeddingText,
   type PlaceInsert,
@@ -130,5 +131,37 @@ describe('overpass helpers', () => {
       ],
     });
     expect(parsed).toEqual([{ id: 1, lat: 1, lon: 2, tags: { name: 'A' }, type: 'way' }]);
+  });
+});
+
+describe('fact-based description enrichment', () => {
+  it('adds recorded location, subject and access facts to sparse labels', () => {
+    const description = describePlace({
+      shop: 'books',
+      books: 'art;history',
+      second_hand: 'yes',
+      'addr:suburb': 'Kensington Market',
+      wheelchair: 'yes',
+    });
+    expect(description).toContain('art, history');
+    expect(description).toContain('Kensington Market');
+    expect(description).toContain('second-hand');
+    expect(description).toContain('Wheelchair accessible');
+  });
+  it('retains explicit descriptions and adds no unsupported praise', () => {
+    expect(describePlace({ tourism: 'museum', description: 'Local history', fee: 'no' })).toBe(
+      'Local history. Free admission',
+    );
+    expect(describePlace({ amenity: 'cafe' })).toBe('cafe');
+  });
+  it('embeds category details and neighbourhood context', () => {
+    expect(
+      placeEmbeddingText({
+        name: 'Bookshop',
+        category: 'bookstore',
+        description: null,
+        tags: { books: 'history', 'addr:suburb': 'Kensington' },
+      }),
+    ).toContain('Kensington');
   });
 });
