@@ -20,7 +20,7 @@ const place = (n: number): Place => ({
   id: `00000000-0000-4000-8000-00000000000${n}`,
   name: `Place ${n}`,
   city: 'toronto',
-  category: 'cafe',
+  category: n === 1 ? 'gallery' : 'cafe',
   description: null,
   lat: 43.65 + n * 0.001,
   lng: -79.38,

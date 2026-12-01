@@ -18,3 +18,5 @@ How it fits: called by the worker's ai-plan processor and by `POST /places/searc
 Hybrid search always embeds the query and independently retrieves full-text matches in the city. `hybrid.ts` fuses both rankings by reciprocal rank before scoring and diversification. A keyword match can enter even with a full semantic top-k. Redis pool failures fall back to Postgres.
 
 `geography.ts` resolves a neighbourhood boundary or a landmark radius (walking 1.5 km, cycling 4 km, driving 8 km) within the seed city bounds before retrieval. Both retrieval branches apply the box; a final radius check also filters fallback candidates. Unresolved areas fail explicitly and never broaden silently.
+
+`interests.ts` recognizes common interest/category aliases, reserves diverse interest coverage, and repairs model omissions during initial generation and fallback. Unverifiable interests are disclosed in saved guide notes. Explicit revisions may override original preferences. Recommendation cache hashes are versioned to avoid returning older results after these quality changes.
