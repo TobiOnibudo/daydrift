@@ -18,7 +18,7 @@ export function PlanPage() {
   const showProblem = problem && problem.kind !== 'session';
 
   return (
-    <div className="container max-w-5xl py-6 lg:py-5">
+    <div className="container max-w-5xl py-6 lg:py-4">
       <div className="mb-5 lg:mb-4">
         <SectionTitle title="Plan a trip">Tell us the vibe and we will build the day.</SectionTitle>
       </div>

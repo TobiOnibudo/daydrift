@@ -1,5 +1,5 @@
-import { send } from '@vercel/queue';
 import type { EmbedPlaceJobData } from '@daydrift/queue';
+import { send } from '@vercel/queue';
 
 /** Managed background-queue producer used when a seed runs in a serverless API. */
 export function createManagedEmbedPlaceQueue() {
