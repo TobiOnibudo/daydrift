@@ -40,7 +40,7 @@ describe('searchCandidatePlaces', () => {
     const result = await searchCandidatePlaces(input);
 
     expect(embed).toHaveBeenCalledOnce();
-    expect(vectorSearch).toHaveBeenCalledWith([0.1, 0.2], 'Toronto', 50);
+    expect(vectorSearch).toHaveBeenCalledWith([0.1, 0.2], 'Toronto', 50, undefined);
     expect(getCityPlacePool).not.toHaveBeenCalled();
     expect(result).toHaveLength(CANDIDATE_LIMIT);
   });
