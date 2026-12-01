@@ -5,6 +5,7 @@ import {
   failTrip,
   getCachedTripResult,
   getTrip,
+  GuestTripLimitError,
   hashInput,
   insertTrip,
   listTrips,
@@ -60,12 +61,27 @@ export const tripRoutes: FastifyPluginAsync = async (app) => {
       request.log.warn({ err }, 'result cache unavailable; generating');
     }
 
+    const createStoredTrip = async (result?: TripResult) => {
+      try {
+        return await insertTrip({
+          userId: request.userId,
+          input,
+          inputHash,
+          result,
+          guest: request.isGuest,
+        });
+      } catch (err) {
+        if (err instanceof GuestTripLimitError)
+          throw new AppError(403, 'GUEST_TRIP_LIMIT', err.message);
+        throw err;
+      }
+    };
     if (cached) {
-      const trip = await insertTrip({ userId: request.userId, input, inputHash, result: cached });
+      const trip = await createStoredTrip(cached);
       return reply.status(201).send({ tripId: trip.id, status: trip.status });
     }
 
-    const trip = await insertTrip({ userId: request.userId, input, inputHash });
+    const trip = await createStoredTrip();
     try {
       await app.aiPlanQueue.add('ai-plan', { tripId: trip.id, input }, { jobId: trip.id });
     } catch (err) {

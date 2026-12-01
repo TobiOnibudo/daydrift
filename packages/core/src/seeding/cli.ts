@@ -10,7 +10,7 @@ if (!city) {
 }
 
 console.log(`[seed] Seeding ${city.name} from Overpass...`);
-seedCity(city)
+seedCity(city, (message) => console.log(`[seed] ${message}`))
   .then((result) => {
     console.log('[seed] Done:', result);
     console.log('[seed] Embedding jobs are queued; run the worker (pnpm dev) to process them.');

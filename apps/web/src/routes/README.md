@@ -13,3 +13,5 @@ Route-level screens. Each composes components and hooks; data fetching stays in 
 | `NotFoundPage.tsx`   | `*`          |                                                                |
 
 `TripPage` and `SharedTripPage` are lazy-loaded so the map library only downloads when a trip opens.
+
+TripPage keeps its saved itinerary and map mounted during guide revisions and background refresh errors. Confirmed terminal stream results restore editing; only initial generation triggers celebration.

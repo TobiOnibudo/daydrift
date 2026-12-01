@@ -59,7 +59,9 @@ export const placeRoutes: FastifyPluginAsync = async (app) => {
       if (seeding.has(key)) throw AppError.conflict(`${city.name} is already being seeded`);
 
       seeding.add(key);
-      void seedCity(city)
+      void seedCity(city, (progress) =>
+        request.log.info({ city: city.name, progress }, 'city seed progress'),
+      )
         .then((result) => request.log.info({ city: city.name, ...result }, 'city seeded'))
         .catch((err: unknown) => request.log.error({ city: city.name, err }, 'city seed failed'))
         .finally(() => seeding.delete(key));
