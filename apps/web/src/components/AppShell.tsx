@@ -77,7 +77,7 @@ export function AppShell() {
               </>
             )}
             <ThemeToggle />
-            {user ? (
+            {user && !user.isAnonymous ? (
               <Button
                 variant="ghost"
                 size="sm"
@@ -90,7 +90,12 @@ export function AppShell() {
               </Button>
             ) : (
               <Button asChild size="sm">
-                <Link to="/auth">Sign in</Link>
+                <Link
+                  to="/auth"
+                  state={user?.isAnonymous ? { mode: 'signup', from: '/trips' } : undefined}
+                >
+                  {user?.isAnonymous ? 'Keep my trip' : 'Sign in'}
+                </Link>
               </Button>
             )}
           </nav>

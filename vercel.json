@@ -5,6 +5,18 @@
   "installCommand": "pnpm install --frozen-lockfile --prod=false",
   "rewrites": [
     {
+      "source": "/api/v1/:path*",
+      "destination": "/api/index?__daydrift_path=v1/:path*"
+    },
+    {
+      "source": "/health",
+      "destination": "/api/health"
+    },
+    {
+      "source": "/health/:path*",
+      "destination": "/api/health/:path*"
+    },
+    {
       "source": "/((?!api/|health(?:/|$)).*)",
       "destination": "/index.html"
     }
@@ -13,7 +25,16 @@
     "api/[...path].js": {
       "maxDuration": 60
     },
+    "api/index.js": {
+      "maxDuration": 60
+    },
+    "api/v1/[...path].js": {
+      "maxDuration": 60
+    },
     "api/health.js": {
+      "maxDuration": 60
+    },
+    "api/health/[...path].js": {
       "maxDuration": 60
     },
     "api/ai-plan.js": {

@@ -10,3 +10,5 @@ All server state and the SSE lifecycle. Cache keys: `['session']`, `['cities']`,
 | `useTripStream.ts` | Native `EventSource` reducer for status, tokens, and the terminal event; refreshes trip caches when done.                                                                        |
 
 The API replays a trip's terminal event on connect, so the stream is safe to open at any time.
+
+`useCreateTrip` shares the session lookup, starts an anonymous Better Auth session when needed, and caches that identity before creating the first guest trip. Server quota errors require account upgrade. Account conversion clears identity-scoped queries before refreshing the new account session.

@@ -28,10 +28,28 @@ test.describe('itinerary and map are linked', () => {
 
     // Only one stop is selected at a time.
     await stop(page, 3).click();
+    await expect(stop(page, 3)).toHaveAttribute('aria-pressed', 'true');
     await expect(stop(page, 2)).toHaveAttribute('aria-pressed', 'false');
     await expect(page.locator('.daydrift-marker span.is-active')).toHaveCount(1);
     await expect(marker(page, 3).locator('span.is-active')).toBeVisible();
     await expect(popupFor(page, 3)).toBeVisible();
+
+    // Closing the previous popup while switching must not clear the current selection.
+    await stop(page, 2).click();
+    await expect(stop(page, 2)).toHaveAttribute('aria-pressed', 'true');
+    await expect(marker(page, 2).locator('span.is-active')).toBeVisible();
+    await expect(popupFor(page, 2)).toBeVisible();
+  });
+
+  test('closing the current popup clears the selected stop', async ({ page }) => {
+    await stop(page, 2).click();
+    await expect(popupFor(page, 2)).toBeVisible();
+    await page.locator('.leaflet-popup-close-button').click();
+
+    await expect(stop(page, 2)).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('.daydrift-marker span.is-active')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Show full route' })).toHaveCount(0);
+    await expect(page.locator('.leaflet-popup-content')).toHaveCount(0);
   });
 
   test('clicking a marker on the map selects the matching stop in the list', async ({ page }) => {
@@ -73,7 +91,7 @@ test.describe('itinerary and map are linked', () => {
     await expect(marker(page, 2).locator('span.is-active')).toBeVisible();
     // The selected stop's directions come next in the tab order.
     await page.keyboard.press('Tab');
-    await expect(page.getByRole('link', { name: /^Directions in Google Maps/ })).toBeFocused();
+    await expect(page.getByRole('link', { name: /^Directions from your location/ })).toBeFocused();
     // Then its edit controls (move up and down, swap, remove), then the following stop.
     for (const name of [/^Move .* up$/, /^Move .* down$/, /^Swap /, /^Remove /]) {
       await page.keyboard.press('Tab');
@@ -83,7 +101,7 @@ test.describe('itinerary and map are linked', () => {
     await expect(stop(page, 3)).toBeFocused();
   });
 
-  test('opens the route in Google Maps, and each selected stop as a leg from the previous one', async ({
+  test('opens the route in Google Maps, and selected stops from the traveler’s current location', async ({
     page,
   }) => {
     // Only Google Maps is offered, and nothing else is linked until a stop is selected.
@@ -97,20 +115,21 @@ test.describe('itinerary and map are linked', () => {
     expect(whole.searchParams.get('origin')).toMatch(/^-?[0-9]+[.][0-9]+,-?[0-9]+[.][0-9]+$/);
     expect(whole.searchParams.get('waypoints')).toBeTruthy(); // three stops: one waypoint between
 
-    const directions = page.getByRole('link', { name: /^Directions in Google Maps/ });
+    const directions = page.getByRole('link', { name: /^Directions from your location/ });
     await expect(directions).toHaveCount(0);
 
-    // The first stop has no previous stop, so Google starts from the device location.
+    // Every individual stop starts from the traveler's device location.
     await stop(page, 1).click();
     const first = new URL((await directions.getAttribute('href')) as string);
     expect(first.searchParams.has('destination')).toBe(true);
     expect(first.searchParams.has('origin')).toBe(false);
 
-    // Later stops are the leg from the stop before.
+    // Selecting a later stop changes the destination, while leaving origin to Google Maps.
     await stop(page, 3).click();
     await expect(directions).toHaveCount(1);
-    const leg = new URL((await directions.getAttribute('href')) as string);
-    expect(leg.searchParams.get('origin')).toMatch(/,/);
-    expect(leg.searchParams.get('origin')).not.toBe(leg.searchParams.get('destination'));
+    const later = new URL((await directions.getAttribute('href')) as string);
+    expect(later.searchParams.has('origin')).toBe(false);
+    expect(later.searchParams.get('destination')).not.toBe(first.searchParams.get('destination'));
+    expect(later.searchParams.get('travelmode')).toBe('walking');
   });
 });

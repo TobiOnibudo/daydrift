@@ -50,12 +50,30 @@ const providerEnum = z.enum(['ollama', 'openai']);
 
 /** Raw env schema — mirrors .env.example / docs/08 variable names. */
 const envSchema = z.object({
-  DATABASE_URL: z.string().optional(),
-  REDIS_URL: z.string().optional(),
+  DATABASE_URL: z
+    .string()
+    .url()
+    .refine(
+      (value) => ['postgres:', 'postgresql:'].includes(new URL(value).protocol),
+      'DATABASE_URL must use postgres:// or postgresql://',
+    )
+    .optional(),
+  REDIS_URL: z
+    .string()
+    .url()
+    .refine(
+      (value) => ['redis:', 'rediss:'].includes(new URL(value).protocol),
+      'REDIS_URL must use redis:// or rediss://',
+    )
+    .optional(),
 
   AUTH_SECRET: z.string().min(1).optional(), // REQUIRED — no default (v1 problem #5)
   BASE_URL: z.string().default('http://localhost:3000'),
   WEB_URL: z.string().default('http://localhost:5173'),
+  AUTH_TRUSTED_ORIGINS: z.string().optional(),
+  VERCEL_URL: z.string().optional(),
+  VERCEL_BRANCH_URL: z.string().optional(),
+  VERCEL_ENV: z.string().optional(),
 
   // Generic OpenAI-compatible providers use passthrough beyond the known enum.
   LLM_PROVIDER: z.string().optional(),
@@ -77,6 +95,10 @@ const envSchema = z.object({
   NOMINATIM_BASE_URL: z.string().default('https://nominatim.openstreetmap.org'),
   OVERPASS_BASE_URL: z.string().default('https://overpass-api.de/api/interpreter'),
   OSRM_BASE_URL: z.string().default('https://routing.openstreetmap.de'),
+  OSRM_WALKING_URL: z.string().url().optional(),
+  OSRM_CYCLING_URL: z.string().url().optional(),
+  OSRM_DRIVING_URL: z.string().url().optional(),
+  OSRM_TIMEOUT_MS: z.coerce.number().int().min(100).max(30_000).default(8_000),
 
   VITE_API_URL: z.string().optional(),
 
@@ -97,6 +119,41 @@ const definedEnv = Object.fromEntries(
 const env = envSchema.parse(definedEnv);
 
 const isProd = env.NODE_ENV === 'production';
+
+/** Exact HTTP origins only: no wildcards, paths, credentials, or inferred request hosts. */
+export function parseTrustedOrigins(values: string[]): string[] {
+  return [
+    ...new Set(
+      values.map((value) => {
+        const url = new URL(value.trim());
+        if (
+          !['http:', 'https:'].includes(url.protocol) ||
+          url.username ||
+          url.password ||
+          url.pathname !== '/' ||
+          url.search ||
+          url.hash ||
+          url.hostname.includes('*')
+        ) {
+          throw new Error('AUTH_TRUSTED_ORIGINS must contain exact HTTP(S) origins');
+        }
+        return url.origin;
+      }),
+    ),
+  ];
+}
+
+const previewUrl =
+  env.VERCEL === '1' && env.VERCEL_ENV === 'preview' && env.VERCEL_URL
+    ? `https://${env.VERCEL_URL}`
+    : undefined;
+const trustedOrigins = parseTrustedOrigins([
+  env.BASE_URL,
+  env.WEB_URL,
+  ...(env.AUTH_TRUSTED_ORIGINS?.split(',').filter((origin) => origin.trim()) ?? []),
+  ...(previewUrl ? [previewUrl] : []),
+  ...(env.VERCEL === '1' && env.VERCEL_BRANCH_URL ? [`https://${env.VERCEL_BRANCH_URL}`] : []),
+]);
 
 function fail(message: string): never {
   throw new Error(`[@daydrift/config] ${message}`);
@@ -165,7 +222,8 @@ export const config = Object.freeze({
   },
   auth: {
     secret: env.AUTH_SECRET,
-    baseUrl: env.BASE_URL,
+    baseUrl: previewUrl ?? env.BASE_URL,
+    trustedOrigins,
   },
   llm: {
     provider: providerEnum.safeParse(env.LLM_PROVIDER).success
@@ -189,6 +247,12 @@ export const config = Object.freeze({
     nominatimBaseUrl: env.NOMINATIM_BASE_URL,
     overpassBaseUrl: env.OVERPASS_BASE_URL,
     osrmBaseUrl: env.OSRM_BASE_URL,
+    routingUrls: {
+      walking: env.OSRM_WALKING_URL,
+      cycling: env.OSRM_CYCLING_URL,
+      driving: env.OSRM_DRIVING_URL,
+    },
+    routingTimeoutMs: env.OSRM_TIMEOUT_MS,
   },
 } as const);
 

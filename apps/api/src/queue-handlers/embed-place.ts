@@ -1,10 +1,10 @@
-import { QueueClient, type MessageMetadata } from '@vercel/queue';
 import { closeRedis, embedPlaceProcessor } from '@daydrift/core';
 import type { EmbedPlaceJobData } from '@daydrift/queue';
+import { QueueClient, type MessageMetadata } from '@vercel/queue';
 
 const queue = new QueueClient();
 
-/** Vercel's private queue consumer for place embeddings. */
+/** Managed queue consumer for place embeddings. */
 export default queue.handleNodeCallback<EmbedPlaceJobData>(
   async (message, _metadata: MessageMetadata) => {
     try {

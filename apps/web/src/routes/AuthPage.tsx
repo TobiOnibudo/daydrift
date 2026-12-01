@@ -24,7 +24,14 @@ type Errors = Partial<Record<FieldName, string>>;
 const FIELD_ORDER: FieldName[] = ['name', 'email', 'password'];
 
 export function AuthPage() {
-  const [mode, setMode] = useState<Mode>('signin');
+  const location = useLocation();
+  return <AuthForm key={location.key} />;
+}
+
+function AuthForm() {
+  const location = useLocation();
+  const navigationState = location.state as { from?: string; mode?: Mode } | null;
+  const [mode, setMode] = useState<Mode>(navigationState?.mode === 'signup' ? 'signup' : 'signin');
   const [values, setValues] = useState({ name: '', email: '', password: '' });
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -34,11 +41,10 @@ export function AuthPage() {
   const signIn = useSignIn();
   const signUp = useSignUp();
   const navigate = useNavigate();
-  const location = useLocation();
-  const from = (location.state as { from?: string } | null)?.from ?? '/plan';
+  const from = navigationState?.from ?? '/plan';
   const pending = signIn.isPending || signUp.isPending;
 
-  if (user) return <Navigate to={from} replace />;
+  if (user && !user.isAnonymous) return <Navigate to={from} replace />;
 
   const check = (field: FieldName, value: string): string | null => {
     if (field === 'name') return mode === 'signup' ? validateName(value) : null;
@@ -127,9 +133,13 @@ export function AuthPage() {
               {mode === 'signin' ? 'Welcome back' : 'Create your account'}
             </CardTitle>
             <CardDescription>
-              {mode === 'signin'
-                ? 'Sign in to pick up your trips.'
-                : 'Save your trips and share them with friends.'}
+              {user?.isAnonymous
+                ? mode === 'signup'
+                  ? 'Create an account to keep your guest trip and plan another.'
+                  : 'Sign in to keep your guest trip and pick up your saved trips.'
+                : mode === 'signin'
+                  ? 'Sign in to pick up your trips.'
+                  : 'Save your trips and share them with friends.'}
             </CardDescription>
           </CardHeader>
           <CardContent>

@@ -35,6 +35,7 @@ describe('mutation hooks', () => {
   it('useCreateTrip posts the payload and invalidates the trips list', async () => {
     const fetchMock = mockFetch({ tripId: 't9', status: 'pending' });
     const client = makeQueryClient();
+    client.setQueryData(['session'], { id: 'u1' });
     const invalidate = vi.spyOn(client, 'invalidateQueries');
     const { result } = renderHook(() => useCreateTrip(), { wrapper: wrapper(client) });
 
@@ -116,4 +117,48 @@ describe('useRefineTrip', () => {
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(client.getQueryData(['trip', 't1'])).toMatchObject({ status: 'complete' });
   });
+});
+
+it('shares a pending session lookup before creating a guest and keeps the new session cached', async () => {
+  const client = makeQueryClient();
+  let finishSession!: (value: null) => void;
+  const existing = client.fetchQuery({
+    queryKey: ['session'],
+    queryFn: () =>
+      new Promise<null>((resolve) => {
+        finishSession = resolve;
+      }),
+  });
+  const guest = { id: 'guest', name: 'Guest', email: 'guest@example.com', isAnonymous: true };
+  const fetchMock = vi.fn(
+    async (url: string) =>
+      new Response(
+        JSON.stringify(
+          url.includes('/auth/sign-in/anonymous')
+            ? { user: guest }
+            : { tripId: 'guest-trip', status: 'pending' },
+        ),
+        { headers: { 'Content-Type': 'application/json' } },
+      ),
+  );
+  vi.stubGlobal('fetch', fetchMock);
+  const { result } = renderHook(() => useCreateTrip(), { wrapper: wrapper(client) });
+  result.current.mutate({
+    city: 'toronto',
+    interests: ['books'],
+    duration: '2h',
+    travelMode: 'walking',
+    stopCount: 2,
+    locationPreference: '',
+  });
+  await waitFor(() => expect(result.current.isPending).toBe(true));
+  expect(fetchMock).not.toHaveBeenCalled();
+  finishSession(null);
+  await existing;
+  await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  expect(client.getQueryData(['session'])).toEqual(guest);
+  expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+    '/api/v1/auth/sign-in/anonymous',
+    '/api/v1/trips',
+  ]);
 });

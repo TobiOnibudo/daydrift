@@ -8,6 +8,7 @@ import { TripGenerationView } from '../components/TripGenerationView';
 import { TripResultView } from '../components/TripResultView';
 import { ErrorState } from '../components/states';
 import { Button } from '../components/ui/button';
+import { Card } from '../components/ui/card';
 import { Skeleton } from '../components/ui/skeleton';
 import { useTripEditor } from '../hooks/useTripEditor';
 import {
@@ -27,7 +28,15 @@ const toastError = (error: unknown, fallback?: string) => {
   if (described.kind !== 'session') toast.error(fallback ?? described.message);
 };
 
-function TripActions({ trip, onRegenerate }: { trip: ApiTrip; onRegenerate: () => void }) {
+function TripActions({
+  trip,
+  onRegenerate,
+  busy,
+}: {
+  trip: ApiTrip;
+  onRegenerate: () => void;
+  busy: boolean;
+}) {
   const navigate = useNavigate();
   const remove = useDeleteTrip();
   const { enable, disable } = useShareTrip(trip.id);
@@ -78,7 +87,7 @@ function TripActions({ trip, onRegenerate }: { trip: ApiTrip; onRegenerate: () =
           <Link2Off aria-hidden="true" /> Stop sharing
         </Button>
       )}
-      <Button variant="outline" onClick={onRegenerate}>
+      <Button variant="outline" onClick={onRegenerate} disabled={busy}>
         <RotateCcw aria-hidden="true" /> Regenerate
       </Button>
       <Button variant="ghost" onClick={handleDelete} disabled={remove.isPending}>
@@ -93,14 +102,17 @@ function EditableTrip({
   trip,
   actions,
   back,
+  busy,
 }: {
   trip: ApiTrip;
-  actions: ReactNode;
+  actions: (busy: boolean) => ReactNode;
   back: ReactNode;
+  busy: boolean;
 }) {
   const editor = useTripEditor(trip);
   const refine = useRefineTrip(trip.id);
-  const submit = (instruction: string) =>
+  const submit = (instruction: string) => {
+    if (busy || refine.isPending) return;
     refine.mutate(instruction, {
       onError: (e) =>
         toastError(
@@ -110,23 +122,29 @@ function EditableTrip({
             : "We couldn't reach your guide. Please try again.",
         ),
     });
+  };
   return (
     <TripResultView
       trip={trip}
-      actions={actions}
+      actions={actions(busy || refine.isPending)}
       back={back}
-      editor={editor}
-      refine={{ pending: refine.isPending, submit }}
+      editor={{ ...editor, busy: busy || refine.isPending || editor.busy }}
+      refine={{ pending: busy || refine.isPending, submit }}
     />
   );
 }
 
 export function TripPage() {
   const { tripId = '' } = useParams();
-  const { data: trip, isPending, error, refetch } = useTrip(tripId);
+  const { data: trip, isPending, isFetching, error, refetch } = useTrip(tripId);
   const regenerate = useRegenerateTrip();
   // Bumping this remounts the generation view so it opens a fresh stream after a retry.
   const [attempt, setAttempt] = useState(0);
+
+  const handleReconnect = () => {
+    setAttempt((n) => n + 1);
+    void refetch();
+  };
 
   const handleRegenerate = () =>
     regenerate.mutate(tripId, {
@@ -150,21 +168,26 @@ export function TripPage() {
   // A malformed id is answered with 400 and an unknown or foreign one with 404: both mean "not yours".
   const notFound = error instanceof ApiError && (error.status === 404 || error.status === 400);
 
-  const finished = !isPending && !error && trip.status === 'complete';
+  const hasSavedTrip = trip !== undefined && trip.legs.length > 0;
+  const planning = trip?.status === 'pending' || trip?.status === 'processing';
+  // Terminal SSE events confirm the cached status even if the subsequent background GET fails.
+  const busy = planning || regenerate.isPending;
 
-  // Celebrate only when the person watched this trip get planned, not when they just reopen it.
+  // A revision preserves the old stops, so it must never trigger the first-plan celebration.
   const waited = useRef(false);
   const [celebrate, setCelebrate] = useState(false);
   const status = trip?.status;
   useEffect(() => {
-    if (status === 'pending' || status === 'processing') waited.current = true;
+    if ((status === 'pending' || status === 'processing') && trip?.legs.length === 0) {
+      waited.current = true;
+    }
     if (status === 'complete' && waited.current) {
       waited.current = false;
       setCelebrate(true);
       const timer = window.setTimeout(() => setCelebrate(false), 2600);
       return () => window.clearTimeout(timer);
     }
-  }, [status]);
+  }, [status, trip?.legs.length]);
   const back = (
     <Link
       to="/trips"
@@ -175,16 +198,16 @@ export function TripPage() {
   );
 
   return (
-    <div className={finished ? 'container max-w-[96rem] py-3' : 'container py-10'}>
+    <div className={hasSavedTrip ? 'container max-w-[96rem] py-3' : 'container py-10'}>
       {celebrate && <Celebrate />}
-      {!finished && <div className="mb-6">{back}</div>}
+      {!hasSavedTrip && <div className="mb-6">{back}</div>}
 
       {isPending ? (
         <div className="space-y-4" role="status" aria-label="Loading trip">
           <Skeleton className="h-10 w-1/2" />
           <Skeleton className="h-96 w-full" />
         </div>
-      ) : error ? (
+      ) : error && !hasSavedTrip ? (
         notFound ? (
           <ErrorState
             title="We can't find that trip"
@@ -202,12 +225,38 @@ export function TripPage() {
             action={<Button onClick={() => void refetch()}>Retry</Button>}
           />
         )
-      ) : trip.status === 'complete' ? (
-        <EditableTrip
-          trip={trip}
-          back={back}
-          actions={<TripActions trip={trip} onRegenerate={handleRegenerate} />}
-        />
+      ) : hasSavedTrip ? (
+        <>
+          {error && (
+            <Card className="mb-4 space-y-3 p-4" role="alert">
+              <p className="text-sm">
+                We couldn't refresh the latest trip status. Your saved itinerary remains visible.
+              </p>
+              <Button variant="outline" onClick={handleReconnect} disabled={isFetching}>
+                Check status
+              </Button>
+            </Card>
+          )}
+          {planning && (
+            <TripGenerationView
+              key={attempt}
+              tripId={tripId}
+              revising
+              onFinished={handleFinished}
+              onRetry={handleRegenerate}
+              onReconnect={handleReconnect}
+              retrying={isFetching}
+            />
+          )}
+          <EditableTrip
+            trip={trip}
+            back={back}
+            busy={busy}
+            actions={(editingBusy) => (
+              <TripActions trip={trip} onRegenerate={handleRegenerate} busy={editingBusy} />
+            )}
+          />
+        </>
       ) : trip.status === 'failed' ? (
         <ErrorState
           title="We couldn't finish planning this trip"
@@ -226,6 +275,7 @@ export function TripPage() {
           revising={trip.legs.length > 0}
           onFinished={handleFinished}
           onRetry={handleRegenerate}
+          onReconnect={handleReconnect}
           retrying={regenerate.isPending}
         />
       )}
