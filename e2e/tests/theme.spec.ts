@@ -47,7 +47,7 @@ test.describe('dark mode', () => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await signUp(page);
     await planTrip(page, ['art']);
-    await page.getByRole('button', { name: /ask your guide/i }).click();
+    await page.getByRole('button', { name: 'Ask your guide', exact: true }).click();
     await page.getByRole('button', { name: 'Add a stop' }).click();
     await expect(page.getByRole('region', { name: 'Add a stop' })).toBeVisible();
 
