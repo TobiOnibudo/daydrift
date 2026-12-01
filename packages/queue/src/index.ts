@@ -2,7 +2,7 @@ import type { CreateTripInput } from '@daydrift/types';
 import { Queue, Worker } from 'bullmq';
 import type { Processor, WorkerOptions } from 'bullmq';
 
-import { createRedisConnection } from './connection.js';
+import { bullmqConnectionOptions } from './connection.js';
 
 // Daydrift uses a SINGLE queue for AI trip planning (docs/01-architecture.md:
 // one queue only). Job tuning (lockDuration, attempts, backoff) follows
@@ -43,7 +43,7 @@ export function createAiPlanQueue(): Queue<
   string
 > {
   return new Queue<AiPlanJobData, unknown, string, AiPlanJobData, unknown, string>(AI_PLAN_QUEUE, {
-    connection: createRedisConnection('producer'),
+    connection: bullmqConnectionOptions('producer'),
     defaultJobOptions: DEFAULT_JOB_OPTS,
   });
 }
@@ -54,7 +54,7 @@ export function createAiPlanWorker(
   opts: Partial<WorkerOptions> = {},
 ): Worker<AiPlanJobData> {
   return new Worker<AiPlanJobData>(AI_PLAN_QUEUE, processor, {
-    connection: createRedisConnection(),
+    connection: bullmqConnectionOptions('worker'),
     ...DEFAULT_WORKER_OPTS,
     ...opts,
   });
