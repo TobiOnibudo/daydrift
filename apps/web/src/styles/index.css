@@ -116,23 +116,24 @@
   }
 }
 
-/* The signature: a dashed route line. Reused by dividers, the stepper, and the itinerary timeline. */
-@layer utilities {
-  /* 100vh first for old browsers, then dvh so mobile browser toolbars don't crop the page. */
-  .min-h-app {
-    min-height: 100vh;
-    min-height: 100dvh;
-  }
-  .min-h-fit-screen {
-    min-height: calc(100vh - var(--chrome));
-    min-height: calc(100dvh - var(--chrome));
-  }
-  /* Full remaining height, but never so short that content is crushed on small windows. */
-  .fit-screen {
-    height: max(calc(100vh - var(--chrome) - 1.5rem), 34rem);
-    height: max(calc(100dvh - var(--chrome) - 1.5rem), 34rem);
-  }
+/* 100vh first for old browsers, then dvh so mobile browser toolbars don't crop the page. */
+@utility min-h-app {
+  min-height: 100vh;
+  min-height: 100dvh;
 }
+
+@utility min-h-fit-screen {
+  min-height: calc(100vh - var(--chrome));
+  min-height: calc(100dvh - var(--chrome));
+}
+
+/* Full remaining height, but never so short that content is crushed on small windows. */
+@utility fit-screen {
+  height: max(calc(100vh - var(--chrome) - 1.5rem), 34rem);
+  height: max(calc(100dvh - var(--chrome) - 1.5rem), 34rem);
+}
+
+/* The signature: a dashed route line. Reused by dividers, the stepper, and the itinerary timeline. */
 
 @layer components {
   .route-line {
