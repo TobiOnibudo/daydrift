@@ -29,7 +29,7 @@ vi.mock('@daydrift/core', async (importOriginal) => ({
 }));
 
 const { buildApp } = await import('../app.js');
-const { TripEditError } = await import('@daydrift/core');
+const { TripEditError, GuestTripLimitError } = await import('@daydrift/core');
 
 const queue = { add: vi.fn(), close: vi.fn(async () => undefined) };
 const TRIP_ID = '7d4b8a3e-7c43-4f6f-9d1b-1f2b7a9c0e11';
@@ -428,5 +428,22 @@ describe('POST /api/v1/trips/:id/refine', () => {
 
     expect(res.statusCode).toBe(503);
     expect(core.restoreTrip).toHaveBeenCalledWith(TRIP_ID);
+  });
+});
+
+describe('guest trip creation', () => {
+  it('marks a verified anonymous session for atomic quota enforcement', async () => {
+    getSession.mockResolvedValue({ user: { id: 'guest-1', isAnonymous: true } });
+    const response = await post('/api/v1/trips', body);
+    expect(response.statusCode).toBe(201);
+    expect(core.insertTrip.mock.calls[0]?.[0]).toMatchObject({ userId: 'guest-1', guest: true });
+  });
+  it('requires signup on exhausted quota without queueing another trip', async () => {
+    getSession.mockResolvedValue({ user: { id: 'guest-1', isAnonymous: true } });
+    core.insertTrip.mockRejectedValueOnce(new GuestTripLimitError());
+    const response = await post('/api/v1/trips', body);
+    expect(response.statusCode).toBe(403);
+    expect(response.json().error.code).toBe('GUEST_TRIP_LIMIT');
+    expect(queue.add).not.toHaveBeenCalled();
   });
 });

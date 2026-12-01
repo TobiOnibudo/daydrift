@@ -1,5 +1,6 @@
 import {
   buildFallbackItinerary,
+  coverItineraryInterests,
   buildItineraryPrompt,
   buildNarrativePrompt,
   buildRefinePrompt,
@@ -208,18 +209,35 @@ export function createAiPlanProcessor(deps: AiPlanDeps) {
           await deps.planItinerary(buildItineraryPrompt(candidates, planInput)),
           candidates,
         );
-        const narrative = (await streamNarrative(itinerary, candidates)).trim();
 
-        await deps.publish(tripId, {
-          event: 'status',
-          data: { step: 'routing', label: 'Mapping the route' },
-        });
-        const legs = normalizeItineraryLegs(
+        const normalized = normalizeItineraryLegs(
           itinerary.legs,
           candidates,
           planInput.stopCount ?? MIN_STOPS,
           planInput.stopCount ?? MIN_STOPS,
         );
+        const covered = coverItineraryInterests(
+          normalized,
+          candidates,
+          input.interests,
+          planInput.stopCount ?? MIN_STOPS,
+        );
+        const legs = covered.legs;
+        const narrativePlan = {
+          ...itinerary,
+          legs: legs.map((leg) => ({
+            placeId: leg.placeId,
+            order: leg.order,
+            rationale: leg.note ?? '',
+          })),
+        };
+        const narrative = [(await streamNarrative(narrativePlan, candidates)).trim(), covered.note]
+          .filter(Boolean)
+          .join('\n\n');
+        await deps.publish(tripId, {
+          event: 'status',
+          data: { step: 'routing', label: 'Mapping the route' },
+        });
         result = await routeLegs(
           {
             title: itinerary.title,
@@ -231,12 +249,18 @@ export function createAiPlanProcessor(deps: AiPlanDeps) {
       } catch (err) {
         log('generation failed; building fallback itinerary', { err: String(err) });
         const effectiveCount = planInput.stopCount ?? MIN_STOPS;
-        const legs = buildFallbackItinerary(candidates, effectiveCount, effectiveCount);
+        const covered = coverItineraryInterests(
+          buildFallbackItinerary(candidates, effectiveCount, effectiveCount),
+          candidates,
+          input.interests,
+          effectiveCount,
+        );
+        const legs = covered.legs;
         result = await routeLegs(
           {
             title: `${titleCase(input.city)}: ${input.duration} by ${input.travelMode}`,
             vibeTags: input.interests.slice(0, 3),
-            narrative: FALLBACK_NARRATIVE,
+            narrative: [FALLBACK_NARRATIVE, covered.note].filter(Boolean).join('\n\n'),
           },
           legs,
         );

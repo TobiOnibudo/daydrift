@@ -55,7 +55,7 @@ export function getLanguageModel(): LanguageModel {
     case 'openai':
       return openaiLike(s)(model) as unknown as LanguageModel;
     default:
-      if (s.baseUrl) return openaiLike(s)(model) as unknown as LanguageModel;
+      if (s.baseUrl) return openaiLike(s).chat(model) as unknown as LanguageModel;
       throw new Error(
         `Unsupported LLM provider "${s.provider}" (set LLM_BASE_URL for a generic endpoint).`,
       );

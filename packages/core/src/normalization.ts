@@ -27,6 +27,7 @@ export function hashInput(input: CreateTripInput): string {
   return createHash('sha256')
     .update(
       JSON.stringify([
+        'recommendations-v2',
         n.city,
         n.interests,
         n.duration,

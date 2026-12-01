@@ -23,7 +23,13 @@ export function LandingPage() {
       className={`inline-block pr-[0.25em] ${extra}`}
       initial={reduce ? false : { opacity: 0, y: '0.6em', filter: 'blur(10px)' }}
       animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-      transition={{ delay: 0.1 + i * 0.08, type: 'spring', stiffness: 140, damping: 18 }}
+      transition={{
+        delay: 0.1 + i * 0.08,
+        type: 'spring',
+        stiffness: 140,
+        damping: 18,
+        filter: { type: 'tween', duration: 0.4, ease: 'easeOut', delay: 0.1 + i * 0.08 },
+      }}
     >
       {text}
     </motion.span>
@@ -90,8 +96,8 @@ export function LandingPage() {
               transition={{ delay: 0.85 }}
             >
               <Button asChild size="lg" className="group">
-                <Link to={user ? '/plan' : '/auth'}>
-                  {user ? 'Plan a trip' : 'Get started'}
+                <Link to="/plan">
+                  {user ? 'Plan a trip' : 'Try a guest trip'}
                   <ArrowRight
                     className="transition-transform duration-200 group-hover:translate-x-1"
                     aria-hidden="true"
