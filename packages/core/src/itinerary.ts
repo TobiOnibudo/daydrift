@@ -1,6 +1,7 @@
 import type { Place, TripLeg } from '@daydrift/types';
 
 import { oneLiner, placeBlurb } from './blurb.js';
+import { deduplicateVenues, sameVenue } from './place-identity.js';
 
 // Itinerary post-processing + fallback construction. See docs/03 §7 and §9.
 
@@ -34,7 +35,9 @@ export function normalizeItineraryLegs(
   minStops: number,
   maxStops = Number.POSITIVE_INFINITY,
 ): TripLeg[] {
-  const byId = new Map(candidates.map((c) => [c.id, c]));
+  const unique = deduplicateVenues(candidates);
+  const canonical = new Map(candidates.map((c) => [c.id, unique.find((p) => sameVenue(p, c))!]));
+  const byId = canonical;
   const used = new Set<string>();
   const result: TripLeg[] = [];
 
@@ -46,7 +49,7 @@ export function normalizeItineraryLegs(
     result.push(toLeg(place, result.length + 1, leg.rationale));
   }
 
-  for (const place of candidates) {
+  for (const place of unique) {
     if (result.length >= minStops) break;
     if (used.has(place.id)) continue;
     used.add(place.id);
@@ -86,6 +89,7 @@ export function buildFallbackItinerary(
   minStops: number,
   maxStops: number,
 ): TripLeg[] {
+  candidates = deduplicateVenues(candidates);
   const first = candidates[0];
   if (!first || candidates.length < minStops) {
     throw new Error(`Not enough candidates for fallback itinerary (need ${minStops})`);

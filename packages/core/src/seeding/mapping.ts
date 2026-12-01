@@ -1,5 +1,7 @@
 import type { PlaceCategory } from '@daydrift/types';
 
+import { deduplicateVenues } from '../place-identity.js';
+
 import type { OverpassPlace } from './overpass.js';
 
 export interface PlaceInsert {
@@ -120,7 +122,7 @@ export function capByCategory(
   places: PlaceInsert[],
   caps: Partial<Record<PlaceCategory, number>> = DEFAULT_CATEGORY_CAPS,
 ): PlaceInsert[] {
-  const unique = [...new Map(places.map((p) => [p.osmId, p])).values()];
+  const unique = deduplicateVenues(places);
   const ranked = unique.sort((a, b) => richness(b) - richness(a));
 
   const counts = new Map<PlaceCategory, number>();
