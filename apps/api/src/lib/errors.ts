@@ -3,6 +3,7 @@ import type { z } from 'zod';
 export type ErrorCode =
   | 'VALIDATION_ERROR'
   | 'UNAUTHORIZED'
+  | 'GUEST_TRIP_LIMIT'
   | 'NOT_FOUND'
   | 'CONFLICT'
   | 'RATE_LIMITED'

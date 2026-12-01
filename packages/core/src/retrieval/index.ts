@@ -1,11 +1,16 @@
 import { embed } from '@daydrift/ai';
 import type { CreateTripInput, Place } from '@daydrift/types';
 
+import { deduplicateVenues } from '../place-identity.js';
+
 import { getCityPlacePool, setCityPlacePool } from './cache.js';
 import { selectDiverseCandidates } from './diversity.js';
+import { inSearchArea, resolveSearchArea } from './geography.js';
+import { fuseRankings } from './hybrid.js';
+import { expandInterestTerms, selectInterestCoverage } from './interests.js';
 import { buildSearchQuery } from './query-builder.js';
 import { scoreWithLexicalBoost } from './scoring.js';
-import { loadCityPool, vectorSearch } from './vector-search.js';
+import { keywordSearch, loadCityPool, vectorSearch } from './vector-search.js';
 
 export const VECTOR_TOP_K = 50;
 export const MIN_CANDIDATE_POOL = 20;
@@ -18,21 +23,38 @@ export const CANDIDATE_LIMIT = 15;
  * the requested itinerary.
  */
 export async function searchCandidatePlaces(input: CreateTripInput): Promise<Place[]> {
-  const queryEmbedding = await embed(buildSearchQuery(input));
+  const [queryEmbedding, area] = await Promise.all([
+    embed(buildSearchQuery(input)),
+    resolveSearchArea(input),
+  ]);
   const wanted = Math.max(CANDIDATE_LIMIT, input.stopCount ?? CANDIDATE_LIMIT);
-  let results = await vectorSearch(queryEmbedding, input.city, Math.max(VECTOR_TOP_K, wanted));
+  const [semantic, lexical] = await Promise.all([
+    vectorSearch(queryEmbedding, input.city, Math.max(VECTOR_TOP_K, wanted), area),
+    keywordSearch(
+      input.city,
+      expandInterestTerms(input.interests),
+      Math.max(VECTOR_TOP_K, wanted),
+      area,
+    ),
+  ]);
+  let results = deduplicateVenues(fuseRankings([semantic, lexical]));
 
   if (results.length < Math.max(MIN_CANDIDATE_POOL, wanted)) {
-    let pool = await getCityPlacePool(input.city);
+    let pool = await getCityPlacePool(input.city).catch(() => null);
     if (!pool) {
       pool = await loadCityPool(input.city);
-      if (pool.length > 0) await setCityPlacePool(input.city, pool);
+      if (pool.length > 0) await setCityPlacePool(input.city, pool).catch(() => undefined);
     }
     const seen = new Set(results.map((p) => p.id));
     results = [...results, ...pool.filter((p) => !seen.has(p.id))];
   }
 
-  return selectDiverseCandidates(scoreWithLexicalBoost(results, input.interests), wanted);
+  if (area) results = results.filter((place) => inSearchArea(place, area));
+  const diverse = selectDiverseCandidates(
+    scoreWithLexicalBoost(deduplicateVenues(results), input.interests),
+    wanted,
+  );
+  return selectInterestCoverage(diverse, deduplicateVenues(results), input.interests, wanted);
 }
 
 export { invalidateCityPlacePool } from './cache.js';

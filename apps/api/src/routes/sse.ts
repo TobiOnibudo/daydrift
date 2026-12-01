@@ -1,9 +1,8 @@
 import type { OutgoingHttpHeaders } from 'node:http';
 
-import { config } from '@daydrift/config';
 import { getTrip } from '@daydrift/core';
+import { createRedisConnection } from '@daydrift/queue';
 import type { FastifyPluginAsync } from 'fastify';
-import { Redis } from 'ioredis';
 import { z } from 'zod';
 
 import { AppError, parse } from '../lib/errors.js';
@@ -35,7 +34,7 @@ export const sseRoutes: FastifyPluginAsync = async (app) => {
     });
 
     const channel = `trip:${id}`;
-    const subscriber = new Redis(config.redis.url);
+    const subscriber = createRedisConnection('producer');
     let eventId = 0;
     let closed = false;
 
@@ -59,6 +58,12 @@ export const sseRoutes: FastifyPluginAsync = async (app) => {
 
     request.raw.on('close', close);
     subscriber.on('error', (err) => request.log.error({ err }, 'sse subscriber error'));
+    subscriber.on('end', () => {
+      if (!closed) {
+        send('disconnected', { message: 'Trip status could not be confirmed.' });
+        close();
+      }
+    });
 
     subscriber.on('message', (_channel, payload) => {
       try {
@@ -85,7 +90,7 @@ export const sseRoutes: FastifyPluginAsync = async (app) => {
       }
     } catch (err) {
       request.log.error({ err }, 'sse setup failed');
-      send('failed', { message: FAILURE_MESSAGE });
+      send('disconnected', { message: 'Trip status could not be confirmed.' });
       close();
     }
   });

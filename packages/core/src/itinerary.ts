@@ -1,6 +1,8 @@
 import type { Place, TripLeg } from '@daydrift/types';
 
 import { oneLiner, placeBlurb } from './blurb.js';
+import { deduplicateVenues, sameVenue } from './place-identity.js';
+import { matchesInterest, selectInterestCoverage } from './retrieval/interests.js';
 
 // Itinerary post-processing + fallback construction. See docs/03 §7 and §9.
 
@@ -34,7 +36,9 @@ export function normalizeItineraryLegs(
   minStops: number,
   maxStops = Number.POSITIVE_INFINITY,
 ): TripLeg[] {
-  const byId = new Map(candidates.map((c) => [c.id, c]));
+  const unique = deduplicateVenues(candidates);
+  const canonical = new Map(candidates.map((c) => [c.id, unique.find((p) => sameVenue(p, c))!]));
+  const byId = canonical;
   const used = new Set<string>();
   const result: TripLeg[] = [];
 
@@ -46,7 +50,7 @@ export function normalizeItineraryLegs(
     result.push(toLeg(place, result.length + 1, leg.rationale));
   }
 
-  for (const place of candidates) {
+  for (const place of unique) {
     if (result.length >= minStops) break;
     if (used.has(place.id)) continue;
     used.add(place.id);
@@ -86,6 +90,7 @@ export function buildFallbackItinerary(
   minStops: number,
   maxStops: number,
 ): TripLeg[] {
+  candidates = deduplicateVenues(candidates);
   const first = candidates[0];
   if (!first || candidates.length < minStops) {
     throw new Error(`Not enough candidates for fallback itinerary (need ${minStops})`);
@@ -109,4 +114,28 @@ export function buildFallbackItinerary(
   }
 
   return route.map((p, i) => toLeg(p, i + 1));
+}
+
+/** Repair omitted interests within the requested stop count, retaining model notes for kept stops. */
+export function coverItineraryInterests(
+  legs: TripLeg[],
+  candidates: Place[],
+  interests: string[],
+  maxStops: number,
+): { legs: TripLeg[]; note: string } {
+  const byId = new Map(candidates.map((p) => [p.id, p]));
+  const preferred = legs.flatMap((leg) => byId.get(leg.placeId) ?? []);
+  const selected = selectInterestCoverage(preferred, candidates, interests, maxStops);
+  const oldLegs = new Map(legs.map((leg) => [leg.placeId, leg]));
+  const missing = interests.filter(
+    (interest) => !selected.some((p) => matchesInterest(p, interest)),
+  );
+  return {
+    legs: selected.map((place, index) => toLeg(place, index + 1, oldLegs.get(place.id)?.note)),
+    note: missing.length
+      ? 'I could not verify a matching stop for ' +
+        missing.join(', ') +
+        ' within the available places and stop count.'
+      : '',
+  };
 }
