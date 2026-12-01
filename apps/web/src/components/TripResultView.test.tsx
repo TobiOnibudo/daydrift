@@ -92,6 +92,67 @@ describe('TripResultView guide note', () => {
   });
 });
 
+describe('TripResultView phone details', () => {
+  it('keeps the full title and guide entry outside a keyboard-operated details disclosure', async () => {
+    const user = userEvent.setup();
+    const title = 'A long afternoon of art, neighbourhood bookstores, and waterfront discoveries';
+    renderWithProviders(
+      <TripResultView
+        trip={{ ...trip, title, vibeTags: ['curious', 'relaxed'] }}
+        refine={{ pending: false, submit: vi.fn() }}
+        actions={
+          <>
+            <button type="button">Share</button>
+            <button type="button">Regenerate</button>
+          </>
+        }
+      />,
+    );
+    const toggle = screen.getByRole('button', { name: 'Trip details' });
+    const panel = document.getElementById(toggle.getAttribute('aria-controls')!)!;
+    const map = screen.getByTestId('map');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveClass('sm:hidden');
+    expect(panel).toHaveClass('hidden', 'sm:block');
+    expect(panel).not.toContainElement(screen.getByRole('heading', { name: title }));
+    expect(panel).not.toContainElement(screen.getByRole('button', { name: 'Ask your guide' }));
+    expect(panel).not.toContainElement(screen.getByText('A couple of hours'));
+    expect(panel).not.toContainElement(screen.getByText('On foot'));
+
+    toggle.focus();
+    await user.keyboard('{Enter}');
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(panel).not.toHaveClass('hidden');
+    expect(panel).toContainElement(screen.getByText('2.0 km (straight line)'));
+    expect(panel).toContainElement(screen.getByText('curious'));
+    expect(panel).toContainElement(
+      screen.getByRole('link', { name: /Open the route in Google Maps/ }),
+    );
+    expect(panel).toContainElement(screen.getByRole('button', { name: 'Share' }));
+    expect(screen.getAllByRole('button', { name: 'Share' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Regenerate' })).toHaveLength(1);
+    expect(screen.getByTestId('map')).toBe(map);
+
+    await user.keyboard(' ');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(panel).toHaveClass('hidden', 'sm:block');
+    expect(screen.getByRole('heading', { name: title })).toHaveTextContent(title);
+  });
+
+  it('keeps route details available on a shared read-only trip', async () => {
+    renderWithProviders(<TripResultView trip={trip} />);
+    const toggle = screen.getByRole('button', { name: 'Trip details' });
+    expect(toggle.parentElement).toHaveClass('sm:hidden');
+    await userEvent.click(toggle);
+    const panel = document.getElementById(toggle.getAttribute('aria-controls')!)!;
+    expect(panel).toContainElement(
+      screen.getByRole('link', { name: /Open the route in Google Maps/ }),
+    );
+    expect(screen.queryByRole('button', { name: 'Ask your guide' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Regenerate' })).not.toBeInTheDocument();
+  });
+});
+
 describe('TripResultView editing', () => {
   const makeEditor = (over: Partial<TripEditor> = {}): TripEditor => ({
     busy: false,
@@ -111,6 +172,7 @@ describe('TripResultView editing', () => {
     renderWithProviders(<TripResultView trip={trip} />);
     expect(screen.queryByRole('button', { name: /add a stop/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: /ask your guide/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ask your guide' })).not.toBeInTheDocument();
   });
 
   it('offers the guide only when it can be asked', () => {
@@ -118,6 +180,45 @@ describe('TripResultView editing', () => {
       <TripResultView trip={trip} refine={{ pending: false, submit: vi.fn() }} />,
     );
     expect(screen.getByRole('region', { name: /ask your guide/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ask your guide' }).closest('header')).not.toBeNull();
+  });
+
+  it('opens and focuses the existing guide form from the header with the keyboard', async () => {
+    const user = userEvent.setup();
+    const submit = vi.fn();
+    renderWithProviders(<TripResultView trip={trip} refine={{ pending: false, submit }} />);
+    const entry = screen.getByRole('button', { name: 'Ask your guide' });
+    const toggle = screen.getByRole('button', { name: /Not going as planned/ });
+    expect(entry).toHaveAttribute('aria-expanded', 'false');
+    expect(entry.getAttribute('aria-controls')).toBe(toggle.getAttribute('aria-controls'));
+
+    entry.focus();
+    await user.keyboard('{Enter}');
+    const input = screen.getByRole('textbox');
+    expect(input).toHaveFocus();
+    expect(entry).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getAllByRole('textbox')).toHaveLength(1);
+    expect(document.getElementById(entry.getAttribute('aria-controls')!)).toContainElement(input);
+
+    await user.type(input, 'More outdoors');
+    await user.click(entry);
+    expect(input).toHaveFocus();
+    expect(input).toHaveValue('More outdoors');
+    await user.click(screen.getByRole('button', { name: 'Update my day' }));
+    expect(submit).toHaveBeenCalledWith('More outdoors');
+    await user.click(toggle);
+    expect(entry).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('disables the header guide entry while a revision is pending', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<TripResultView trip={trip} refine={{ pending: true, submit: vi.fn() }} />);
+    const entry = screen.getByRole('button', { name: 'Ask your guide' });
+    expect(entry).toBeDisabled();
+    await user.click(entry);
+    expect(entry).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
 
   it('adds a place picked from the suggestions', async () => {
@@ -145,9 +246,12 @@ describe('TripResultView editing', () => {
     expect(editor.swap).toHaveBeenCalledWith('b', 'p9');
   });
 
-  it('allows additional stops to be added without a fixed count ceiling', () => {
-    renderWithProviders(<TripResultView trip={trip} editor={makeEditor({ canAdd: false })} />);
+  it('reflects whether the editor can add a stop', () => {
+    const { rerender } = renderWithProviders(
+      <TripResultView trip={trip} editor={makeEditor({ canAdd: false })} />,
+    );
     expect(screen.getByRole('button', { name: /add a stop/i })).toBeDisabled();
+    rerender(<TripResultView trip={trip} editor={makeEditor({ canAdd: true })} />);
     expect(screen.getByRole('button', { name: /add a stop/i })).toBeEnabled();
   });
 

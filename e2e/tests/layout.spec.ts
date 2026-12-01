@@ -6,6 +6,7 @@ import { planTrip, signUp } from './helpers';
 const DESKTOPS = [
   { name: 'laptop 1366x768', width: 1366, height: 768 },
   { name: 'small laptop 1280x720', width: 1280, height: 720 },
+  { name: 'compact laptop 1270x720', width: 1270, height: 720 },
   { name: 'MacBook 1440x900', width: 1440, height: 900 },
   { name: 'desktop 1920x1080', width: 1920, height: 1080 },
 ];

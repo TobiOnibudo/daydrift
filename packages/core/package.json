@@ -19,6 +19,7 @@
     "test": "vitest run",
     "seed": "tsx src/seeding/cli.ts",
     "eval": "tsx src/evals/cli.ts",
+    "test:provider": "tsx src/evals/provider-revision.ts",
     "test:integration": "vitest run --config vitest.integration.config.ts"
   },
   "dependencies": {
@@ -26,6 +27,7 @@
     "@daydrift/ai": "workspace:*",
     "@daydrift/types": "workspace:*",
     "@daydrift/config": "workspace:*",
+    "@vercel/queue": "0.11.0",
     "ioredis": "^6.0.0",
     "drizzle-orm": "^0.45.4",
     "zod": "^3.23.0",

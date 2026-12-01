@@ -29,7 +29,7 @@ export function createEmbedPlaceQueue(): Queue<
   return new Queue<EmbedPlaceJobData, unknown, string, EmbedPlaceJobData, unknown, string>(
     EMBED_PLACE_QUEUE,
     {
-      connection: createRedisConnection(),
+      connection: createRedisConnection('producer'),
       defaultJobOptions: DEFAULT_JOB_OPTS,
     },
   );

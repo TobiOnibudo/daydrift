@@ -1,7 +1,8 @@
 import { config } from '@daydrift/config';
-import { db } from '@daydrift/db';
+import { db, transferGuestTrips } from '@daydrift/db';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { anonymous } from 'better-auth/plugins';
 
 // Better Auth configuration for Daydrift. Mounted at `/api/v1/auth/*` by the
 // API (docs/04-api.md §3). Cookie-first sessions with a dev bearer fallback;
@@ -32,13 +33,21 @@ export const auth = betterAuth({
   secret: config.auth.secret,
   baseURL: config.auth.baseUrl,
   basePath: '/api/v1/auth',
-  trustedOrigins: [config.webUrl],
+  trustedOrigins: config.auth.trustedOrigins,
   emailAndPassword: { enabled: true },
+  plugins: [
+    anonymous({
+      onLinkAccount: async ({ anonymousUser, newUser }) => {
+        await transferGuestTrips(anonymousUser.user.id, newUser.user.id);
+      },
+      disableDeleteAnonymousUser: true,
+    }),
+  ],
 
   advanced: {
     defaultCookieAttributes: {
-      sameSite: 'none',
-      secure: true,
+      sameSite: config.nodeEnv === 'production' ? 'none' : 'lax',
+      secure: config.nodeEnv === 'production',
       httpOnly: true,
     },
   },
