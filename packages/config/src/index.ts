@@ -50,8 +50,22 @@ const providerEnum = z.enum(['ollama', 'openai']);
 
 /** Raw env schema — mirrors .env.example / docs/08 variable names. */
 const envSchema = z.object({
-  DATABASE_URL: z.string().optional(),
-  REDIS_URL: z.string().optional(),
+  DATABASE_URL: z
+    .string()
+    .url()
+    .refine(
+      (value) => ['postgres:', 'postgresql:'].includes(new URL(value).protocol),
+      'DATABASE_URL must use postgres:// or postgresql://',
+    )
+    .optional(),
+  REDIS_URL: z
+    .string()
+    .url()
+    .refine(
+      (value) => ['redis:', 'rediss:'].includes(new URL(value).protocol),
+      'REDIS_URL must use redis:// or rediss://',
+    )
+    .optional(),
 
   AUTH_SECRET: z.string().min(1).optional(), // REQUIRED — no default (v1 problem #5)
   BASE_URL: z.string().default('http://localhost:3000'),

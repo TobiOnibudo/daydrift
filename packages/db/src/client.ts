@@ -12,6 +12,6 @@ if (!config.database.url) {
   throw new Error('[@daydrift/db] DATABASE_URL is not configured.');
 }
 
-const client = postgres(config.database.url);
+const client = postgres(config.database.url, { connect_timeout: 5, idle_timeout: 20 });
 
 export const db = drizzle(client, { schema });
