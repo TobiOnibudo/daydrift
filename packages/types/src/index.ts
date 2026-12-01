@@ -135,4 +135,3 @@ export const TripEventSchema = z.discriminatedUnion('event', [
   z.object({ event: z.literal('disconnected'), data: z.object({ message: z.string() }) }),
 ]);
 export type TripEvent = z.infer<typeof TripEventSchema>;
-
