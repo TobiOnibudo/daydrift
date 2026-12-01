@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { fetchJson } from '../lib/api';
+import type { SessionUser } from '../lib/types';
 import type {
   ApiPlace,
   ApiTrip,
@@ -8,6 +9,8 @@ import type {
   CreateTripPayload,
   SharedApiTrip,
 } from '../lib/types';
+
+import { fetchSessionUser, SESSION_KEY } from './useAuth';
 
 // All server state lives here (docs/05 §2). Cache keys: ['trips'], ['trip', id],
 // ['shared', token], ['cities'].
@@ -55,8 +58,23 @@ interface CreatedTrip {
 export function useCreateTrip() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: CreateTripPayload) =>
-      fetchJson<CreatedTrip>('/trips', { method: 'POST', json: input }),
+    mutationFn: async (input: CreateTripPayload) => {
+      // AppShell loads the session before the visitor submits the form. Recheck if not cached.
+      let user = await queryClient.ensureQueryData({
+        queryKey: SESSION_KEY,
+        queryFn: fetchSessionUser,
+      });
+      if (!user) {
+        const result = await fetchJson<{ user: SessionUser }>('/auth/sign-in/anonymous', {
+          method: 'POST',
+          json: {},
+        });
+        user = result.user;
+      }
+      await queryClient.cancelQueries({ queryKey: SESSION_KEY });
+      queryClient.setQueryData(SESSION_KEY, user);
+      return fetchJson<CreatedTrip>('/trips', { method: 'POST', json: input });
+    },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['trips'] }),
   });
 }

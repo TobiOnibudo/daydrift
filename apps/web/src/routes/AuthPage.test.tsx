@@ -1,8 +1,10 @@
-import { screen, waitFor } from '@testing-library/react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { renderWithProviders } from '../test/utils';
+import { makeQueryClient, renderWithProviders } from '../test/utils';
 
 import { AuthPage } from './AuthPage';
 
@@ -29,6 +31,82 @@ const setup = async () => {
   await screen.findByRole('button', { name: 'Sign in' });
   return user;
 };
+
+describe('AuthPage guest upgrade', () => {
+  const renderForSession = (
+    isAnonymous: boolean,
+    state?: { mode?: 'signin' | 'signup'; from?: string },
+  ) => {
+    const client = makeQueryClient();
+    client.setQueryData(['session'], {
+      id: 'user-1',
+      name: isAnonymous ? 'Guest' : 'Ada',
+      email: isAnonymous ? 'guest@example.com' : 'ada@example.com',
+      isAnonymous,
+    });
+
+    return render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[{ pathname: '/auth', state }]}>
+          <Link to="/auth" state={{ mode: 'signup', from: '/plan' }}>
+            Keep my trip
+          </Link>
+          <Routes>
+            <Route path="/auth" element={<AuthPage />} />
+            <Route path="/plan" element={<p>Trip planner</p>} />
+            <Route path="/saved" element={<p>Saved trips</p>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+  };
+
+  it('keeps an anonymous visitor on the requested signup form', () => {
+    renderForSession(true, { mode: 'signup', from: '/plan' });
+
+    expect(screen.getByRole('heading', { name: 'Create your account' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Name')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Create account' })).toBeInTheDocument();
+    expect(
+      screen.getByText('Create an account to keep your guest trip and plan another.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Trip planner')).not.toBeInTheDocument();
+  });
+
+  it('allows an anonymous visitor to sign in to an existing account', () => {
+    renderForSession(true);
+
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
+    expect(
+      screen.getByText('Sign in to keep your guest trip and pick up your saved trips.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText('Name')).not.toBeInTheDocument();
+    expect(screen.queryByText('Trip planner')).not.toBeInTheDocument();
+  });
+
+  it('respects manual mode changes until a same-route navigation requests signup again', async () => {
+    const user = userEvent.setup();
+    renderForSession(true, { mode: 'signup', from: '/plan' });
+
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('link', { name: 'Keep my trip' }));
+
+    expect(screen.getByRole('heading', { name: 'Create your account' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Name')).toBeInTheDocument();
+    expect(
+      screen.getByText('Create an account to keep your guest trip and plan another.'),
+    ).toBeInTheDocument();
+  });
+
+  it('redirects an established account to its requested destination', async () => {
+    renderForSession(false, { mode: 'signup', from: '/saved' });
+
+    expect(await screen.findByText('Saved trips')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Create account' })).not.toBeInTheDocument();
+  });
+});
 
 describe('AuthPage validation', () => {
   it('blocks an empty submit, explains each field, and focuses the first problem', async () => {
@@ -72,9 +150,12 @@ describe('AuthPage validation', () => {
     await user.type(screen.getByLabelText('Password'), 'short');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
     await waitFor(() => expect(authCalls(fetchMock)).toHaveLength(1));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled());
 
     await user.click(screen.getByRole('button', { name: 'Create an account' }));
     await user.type(screen.getByLabelText('Name'), 'Ada');
+    await user.type(screen.getByLabelText('Email'), 'a@b.co');
+    await user.type(screen.getByLabelText('Password'), 'short');
     await user.click(screen.getByRole('button', { name: 'Create account' }));
     expect(
       screen.getByText('Use at least 8 characters.', { selector: 'p#password-error' }),

@@ -185,7 +185,9 @@ test.describe('when things go wrong', () => {
     await expect(page.getByRole('alert')).toContainText("This link isn't available");
   });
 
-  test('a failed stream shows a retry that works', async ({ page }) => {
+  test('a disconnected stream checks status without starting another generation', async ({
+    page,
+  }) => {
     await signUp(page);
     let blocked = true;
     await page.route('**/api/v1/trips/*/stream', (route) =>
@@ -197,12 +199,20 @@ test.describe('when things go wrong', () => {
       const body = (await response.json()) as { trip: { status: string } };
       await route.fulfill({
         response,
-        json: { trip: { ...body.trip, status: blocked ? 'processing' : body.trip.status } },
+        json: {
+          trip: {
+            ...body.trip,
+            status: blocked ? 'processing' : body.trip.status,
+            ...(blocked ? { legs: [] } : {}),
+          },
+        },
       });
     });
 
     await startPlan(page);
-    await expect(page.getByRole('alert')).toContainText(/lost the connection/i);
+    await expect(page.getByRole('heading', { name: 'Planning status unconfirmed' })).toBeVisible({
+      timeout: 40_000,
+    });
 
     // Only the page is faked. If the plan was not already cached, the real trip is still being
     // generated, and asking to regenerate it now would (correctly) be refused as a conflict.
@@ -220,10 +230,16 @@ test.describe('when things go wrong', () => {
       .toBe('complete');
 
     blocked = false;
-    await page.getByRole('button', { name: 'Try again' }).click();
+    const regenerations: string[] = [];
+    page.on('request', (request) => {
+      if (request.method() === 'POST' && request.url().endsWith('/regenerate'))
+        regenerations.push(request.url());
+    });
+    await page.getByRole('button', { name: 'Check status' }).click();
     await expect(page.getByRole('list', { name: 'Itinerary stops' })).toBeVisible({
       timeout: 30_000,
     });
+    expect(regenerations).toEqual([]);
   });
 
   test('visitors who are not signed in are never shown other people’s data', async ({ page }) => {

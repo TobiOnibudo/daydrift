@@ -10,4 +10,6 @@
 
 **Env vars read:** `LLM_PROVIDER`, `LLM_MODEL`, `EMBEDDING_PROVIDER`, `EMBEDDING_MODEL` (+ provider base URLs / keys) — via `@daydrift/config` (see docs/08).
 
-**Gotchas:** The generic OpenAI-compatible provider branch is a TODO; only `ollama` and `openai` are wired. See docs/03-rag-pipeline.md §6.
+**Provider paths:** `openai` uses the SDK Responses model. A generic provider with `LLM_BASE_URL` uses the SDK Chat Completions model, matching services that do not implement Responses. Ollama uses its SDK adapter. Schema output and streamed narrative use the same configured model and bounded calls.
+
+**Live revision check:** configure a real provider and run `pnpm --filter @daydrift/core test:provider` after building workspace dependencies. This makes two billable/model requests: a structured rain revision and a streamed guide response. It asserts three distinct valid indoor candidate refs, preservation of the cafe, replacement of the park, and nonempty narrative. It fails on provider errors and never substitutes mock/fallback output. It does not verify database persistence, SSE transport, or provider quality across all user requests; those need the application integration/preview journey. Credentials stay in environment variables and are never printed by the check.

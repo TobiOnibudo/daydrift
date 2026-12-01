@@ -1,0 +1,20 @@
+# Prepare each dataset first; see docs/09-routing.md. Bind locally behind an HTTPS proxy.
+services:
+  walking:
+    image: ghcr.io/project-osrm/osrm-backend:v6.0.0
+    command: osrm-routed --algorithm mld /data/region.osrm
+    restart: unless-stopped
+    ports: ['127.0.0.1:5001:5000']
+    volumes: ['./routing-data/foot:/data:ro']
+  cycling:
+    image: ghcr.io/project-osrm/osrm-backend:v6.0.0
+    command: osrm-routed --algorithm mld /data/region.osrm
+    restart: unless-stopped
+    ports: ['127.0.0.1:5002:5000']
+    volumes: ['./routing-data/bike:/data:ro']
+  driving:
+    image: ghcr.io/project-osrm/osrm-backend:v6.0.0
+    command: osrm-routed --algorithm mld /data/region.osrm
+    restart: unless-stopped
+    ports: ['127.0.0.1:5003:5000']
+    volumes: ['./routing-data/car:/data:ro']

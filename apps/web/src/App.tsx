@@ -31,8 +31,8 @@ export function App() {
           <Route index element={<LandingPage />} />
           <Route path="auth" element={<AuthPage />} />
           <Route path="s/:token" element={<SharedTripPage />} />
+          <Route path="plan" element={<PlanPage />} />
           <Route element={<ProtectedRoute />}>
-            <Route path="plan" element={<PlanPage />} />
             <Route path="trips" element={<TripsPage />} />
             <Route path="trips/:tripId" element={<TripPage />} />
           </Route>
