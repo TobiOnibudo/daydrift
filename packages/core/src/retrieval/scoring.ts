@@ -1,5 +1,7 @@
 import type { Place } from '@daydrift/types';
 
+import { matchesInterest } from './interests.js';
+
 export const TEXT_MATCH_SCORE_BOOST = 0.1;
 
 export interface ScoredPlace {
@@ -17,16 +19,7 @@ export function scoreWithLexicalBoost(vectorOrdered: Place[], interests: string[
 
   return vectorOrdered
     .map((place, rank) => {
-      const haystack = [
-        place.name,
-        place.description ?? '',
-        place.category,
-        ...Object.values(place.tags ?? {}).map(String),
-      ]
-        .join(' ')
-        .toLowerCase();
-
-      const matches = terms.filter((t) => haystack.includes(t)).length;
+      const matches = terms.filter((term) => matchesInterest(place, term)).length;
       const base = total > 0 ? 1 - rank / total : 0;
 
       return { place, score: base + matches * TEXT_MATCH_SCORE_BOOST };

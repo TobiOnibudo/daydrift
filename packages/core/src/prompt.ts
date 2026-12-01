@@ -51,7 +51,7 @@ Traveler interests: ${input.interests.join(', ') || 'general sightseeing'}.
 ${location}
 
 Choose exactly ${range} using ONLY the candidate places below. Refer to each by its ref (p1, p2, ...) in placeId; never invent refs.
-Order the stops so the route flows and suits the travel mode. ${breakGuidance} For each stop write ONE short sentence (under 20 words) saying what the place is and why it suits the traveler. Add 3-5 short vibe tags.
+Cover every requested interest with at least one relevant stop whenever the candidates and stop count allow it. Never claim an interest is covered without a matching place. Order the stops so the route flows and suits the travel mode. ${breakGuidance} For each stop write ONE short sentence (under 20 words) saying what the place is and why it suits the traveler. Add 3-5 short vibe tags.
 
 Candidates:
 ${candidateList}`;

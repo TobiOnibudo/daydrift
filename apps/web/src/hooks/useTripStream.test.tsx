@@ -1,10 +1,15 @@
 import { act, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MockEventSource } from '../test/mock-event-source';
 import { makeQueryClient, wrapper } from '../test/utils';
 
-import { initialStreamState, streamReducer, useTripStream } from './useTripStream';
+import {
+  initialStreamState,
+  RECONNECT_TIMEOUT_MS,
+  streamReducer,
+  useTripStream,
+} from './useTripStream';
 
 const trip = { id: 't1', title: 'A Day', status: 'complete', legs: [] } as never;
 
@@ -81,8 +86,8 @@ describe('useTripStream', () => {
     expect(result.current.phase).toBe('connecting');
 
     act(() => MockEventSource.last.fail(MockEventSource.CLOSED));
-    expect(result.current.phase).toBe('failed');
-    expect(result.current.error).toMatch(/lost the connection/i);
+    expect(result.current.phase).toBe('disconnected');
+    expect(result.current.error).toMatch(/confirm the latest trip status/i);
   });
 
   it('closes the connection on unmount and reopens for a new trip', () => {
@@ -95,5 +100,21 @@ describe('useTripStream', () => {
 
     unmount();
     expect(MockEventSource.last.closed).toBe(true);
+  });
+});
+
+describe('bounded stream reconnect', () => {
+  afterEach(() => vi.useRealTimers());
+  it('stops an endless reconnect without claiming generation failed', () => {
+    vi.useFakeTimers();
+    MockEventSource.install();
+    const view = renderHook(() => useTripStream('t1'), { wrapper: wrapper(makeQueryClient()) });
+    act(() => {
+      MockEventSource.last.fail(MockEventSource.CONNECTING);
+      vi.advanceTimersByTime(RECONNECT_TIMEOUT_MS);
+    });
+    expect(view.result.current.phase).toBe('disconnected');
+    expect(MockEventSource.last.closed).toBe(true);
+    view.unmount();
   });
 });

@@ -19,6 +19,7 @@ export interface CitySummary {
 }
 
 export interface SessionUser {
+  isAnonymous?: boolean;
   id: string;
   name: string;
   email: string;
@@ -43,4 +44,5 @@ export type TripEvent =
   | { event: 'status'; data: { step: TripStep; label: string } }
   | { event: 'token'; data: { text: string } }
   | { event: 'complete'; data: { trip: ApiTrip } }
-  | { event: 'failed'; data: { message: string } };
+  | { event: 'failed'; data: { message: string } }
+  | { event: 'disconnected'; data: { message: string } };

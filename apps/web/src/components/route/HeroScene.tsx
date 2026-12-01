@@ -73,7 +73,7 @@ export function HeroScene({ className }: { className?: string }) {
           {PINS.map(({ label, Icon }, i) => {
             const [x, y] = TRACE_STOPS[i]!;
             return (
-              <motion.div
+              <div
                 key={label}
                 className={cn('absolute -translate-y-full', edge(x))}
                 style={{
@@ -81,24 +81,27 @@ export function HeroScene({ className }: { className?: string }) {
                   top: `${(y / TRACE_VIEWBOX.height) * 100}%`,
                   paddingBottom: '1.1rem',
                 }}
-                initial={reduce ? false : { opacity: 0, y: -18 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.7 + i * 0.6, type: 'spring', stiffness: 300, damping: 15 }}
               >
-                <motion.span
-                  className="bg-card shadow-soft flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium"
-                  animate={reduce ? undefined : { y: [0, -4, 0] }}
-                  transition={{
-                    duration: 3.2 + i * 0.4,
-                    repeat: Infinity,
-                    ease: 'easeInOut',
-                    delay: i * 0.3,
-                  }}
+                <motion.div
+                  initial={reduce ? false : { opacity: 0, y: -18 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.7 + i * 0.6, type: 'spring', stiffness: 300, damping: 15 }}
                 >
-                  <Icon className="text-primary h-3.5 w-3.5" aria-hidden="true" />
-                  {label}
-                </motion.span>
-              </motion.div>
+                  <motion.span
+                    className="bg-card shadow-soft flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium"
+                    animate={reduce ? undefined : { y: [0, -4, 0] }}
+                    transition={{
+                      duration: 3.2 + i * 0.4,
+                      repeat: Infinity,
+                      ease: 'easeInOut',
+                      delay: i * 0.3,
+                    }}
+                  >
+                    <Icon className="text-primary h-3.5 w-3.5" aria-hidden="true" />
+                    {label}
+                  </motion.span>
+                </motion.div>
+              </div>
             );
           })}
         </div>

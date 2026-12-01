@@ -5,11 +5,12 @@ import { makePlace } from './fixtures.js';
 const embed = vi.fn(async (_text: string) => [0.1, 0.2]);
 const vectorSearch = vi.fn();
 const loadCityPool = vi.fn();
+const keywordSearch = vi.fn(async () => []);
 const getCityPlacePool = vi.fn();
-const setCityPlacePool = vi.fn();
+const setCityPlacePool = vi.fn(async () => undefined);
 
 vi.mock('@daydrift/ai', () => ({ embed }));
-vi.mock('../retrieval/vector-search.js', () => ({ vectorSearch, loadCityPool }));
+vi.mock('../retrieval/vector-search.js', () => ({ vectorSearch, loadCityPool, keywordSearch }));
 vi.mock('../retrieval/cache.js', () => ({
   getCityPlacePool,
   setCityPlacePool,
@@ -39,7 +40,7 @@ describe('searchCandidatePlaces', () => {
     const result = await searchCandidatePlaces(input);
 
     expect(embed).toHaveBeenCalledOnce();
-    expect(vectorSearch).toHaveBeenCalledWith([0.1, 0.2], 'Toronto', 50);
+    expect(vectorSearch).toHaveBeenCalledWith([0.1, 0.2], 'Toronto', 50, undefined);
     expect(getCityPlacePool).not.toHaveBeenCalled();
     expect(result).toHaveLength(CANDIDATE_LIMIT);
   });
@@ -74,4 +75,13 @@ describe('searchCandidatePlaces', () => {
     expect(await searchCandidatePlaces(input)).toEqual([]);
     expect(setCityPlacePool).not.toHaveBeenCalled();
   });
+});
+
+it('retrieves a keyword match even when semantic results are plentiful', async () => {
+  vectorSearch.mockResolvedValue(many(50));
+  keywordSearch.mockResolvedValueOnce([
+    makePlace({ id: 'keyword', name: 'Art museum', category: 'museum' }),
+  ] as never[]);
+  const result = await searchCandidatePlaces(input);
+  expect(result.some((p) => p.id === 'keyword')).toBe(true);
 });
