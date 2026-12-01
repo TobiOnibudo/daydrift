@@ -17,3 +17,5 @@ Presentational product components: they receive props and render, never fetch.
 The streaming region is `aria-live="polite"`; errors use `role="alert"`.
 
 TripResultView exposes Ask your guide in the trip header. It opens and focuses the single existing RefinePanel form; shared trips omit the controls.
+
+TripGenerationView renders compact revision progress beside the retained itinerary. Disconnected transport means status unconfirmed; Check status reopens streaming without regenerating.
