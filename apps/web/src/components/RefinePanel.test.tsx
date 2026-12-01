@@ -19,13 +19,47 @@ describe('RefinePanel', () => {
     const { user } = setup();
     const toggle = screen.getByRole('button', { name: /ask your guide/i });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(document.getElementById(toggle.getAttribute('aria-controls')!)).toBeInTheDocument();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
 
     await open(user);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    expect(
-      screen.getByRole('textbox', { name: /what would you like to change/i }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /what would you like to change/i })).toHaveFocus();
+  });
+
+  it('supports controlled opening while its existing toggle reports the requested state', async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    const onSubmit = vi.fn();
+    const { rerender } = render(
+      <RefinePanel
+        pending={false}
+        onSubmit={onSubmit}
+        open={false}
+        onOpenChange={onOpenChange}
+        panelId="guide-form"
+      />,
+    );
+    const toggle = screen.getByRole('button', { name: /ask your guide/i });
+    await user.click(toggle);
+    expect(onOpenChange).toHaveBeenLastCalledWith(true);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+    rerender(
+      <RefinePanel
+        pending={false}
+        onSubmit={onSubmit}
+        open
+        onOpenChange={onOpenChange}
+        panelId="guide-form"
+      />,
+    );
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle).toHaveAttribute('aria-controls', 'guide-form');
+    expect(screen.getByRole('textbox')).toHaveFocus();
+    expect(document.getElementById('guide-form')).toContainElement(screen.getByRole('textbox'));
+    await user.click(toggle);
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
   });
 
   it("fills the note from a suggestion, and sends what's in the box trimmed", async () => {
