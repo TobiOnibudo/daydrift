@@ -22,7 +22,7 @@
     "@ai-sdk/openai": "^4.0.94",
     "@daydrift/config": "workspace:*",
     "@daydrift/types": "workspace:*",
-    "ai": "^7.0.137",
+    "ai": "^7.0.187",
     "ai-sdk-ollama": "^4.5.0",
     "zod": "^4.6.7"
   },
