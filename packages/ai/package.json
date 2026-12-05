@@ -19,7 +19,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@ai-sdk/openai": "^4.0.94",
+    "@ai-sdk/openai": "^4.0.127",
     "@daydrift/config": "workspace:*",
     "@daydrift/types": "workspace:*",
     "ai": "^7.0.137",
