@@ -2,6 +2,7 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
+    include: ['src/**/*.test.ts'],
     env: {
       BASE_URL: 'http://localhost:3000',
       WEB_URL: 'http://localhost:5173',
