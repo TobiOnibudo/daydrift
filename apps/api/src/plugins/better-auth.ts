@@ -9,7 +9,7 @@ export const betterAuthRoutes: FastifyPluginAsync = async (app) => {
     handler: async (request, reply) => {
       const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
       const response = await auth.handler(
-        new Request(`${request.protocol}://${request.hostname}${request.url}`, {
+        new Request(`${request.protocol}://${request.host}${request.url}`, {
           method: request.method,
           headers: fromNodeHeaders(request.headers),
           body: hasBody ? JSON.stringify(request.body ?? {}) : undefined,

@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const getSession = vi.fn();
+const authHandler = vi.fn();
 vi.mock('@daydrift/auth', () => ({
-  auth: { api: { getSession }, handler: vi.fn() },
+  auth: { api: { getSession }, handler: authHandler },
   fromNodeHeaders: (h: unknown) => h,
 }));
 
@@ -58,6 +59,22 @@ afterEach(() => app.close());
 
 const post = (url: string, payload?: unknown) =>
   app.inject({ method: 'POST', url, payload: payload as object });
+
+describe('authentication routes', () => {
+  it('preserves the request port when forwarding to Better Auth', async () => {
+    authHandler.mockResolvedValue(new Response('{}', { status: 200 }));
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/v1/auth/get-session',
+      headers: { host: 'localhost:5173' },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect((authHandler.mock.calls[0]![0] as Request).url).toBe(
+      'http://localhost:5173/api/v1/auth/get-session',
+    );
+  });
+});
 
 describe('POST /api/v1/trips', () => {
   it('rejects unauthenticated requests with the UNAUTHORIZED envelope', async () => {
