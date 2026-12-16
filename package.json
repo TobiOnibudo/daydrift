@@ -39,6 +39,12 @@
     "typescript": "^5.4.0",
     "typescript-eslint": "^8.0.0"
   },
+  "pnpm": {
+    "overrides": {
+      "cross-spawn@^7.0.0": "^7.1.1",
+      "semver@7.8.5": "7.8.6"
+    }
+  },
   "packageManager": "pnpm@9.0.0",
   "engines": {
     "node": ">=22.12.0",
