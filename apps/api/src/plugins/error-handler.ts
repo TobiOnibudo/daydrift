@@ -23,12 +23,25 @@ export function registerErrorHandlers(
         .send(errorEnvelope(error.code, error.message, error.details));
     }
 
-    const status = (error as { statusCode?: number }).statusCode ?? 500;
+    const status =
+      error !== null &&
+      typeof error === 'object' &&
+      'statusCode' in error &&
+      typeof error.statusCode === 'number'
+        ? error.statusCode
+        : 500;
     if (status === 429) {
       return reply.status(429).send(errorEnvelope('RATE_LIMITED', 'Too many requests'));
     }
     if (status >= 400 && status < 500) {
-      return reply.status(status).send(errorEnvelope('VALIDATION_ERROR', error.message));
+      return reply
+        .status(status)
+        .send(
+          errorEnvelope(
+            'VALIDATION_ERROR',
+            error instanceof Error ? error.message : 'Invalid request',
+          ),
+        );
     }
 
     request.log.error(error);
