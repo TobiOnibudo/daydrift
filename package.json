@@ -34,7 +34,7 @@
     "prettier": "^3.9.10",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "rimraf": "^6.0.0",
-    "turbo": "^2.0.0",
+    "turbo": "^2.11.13",
     "typescript": "^5.4.0",
     "typescript-eslint": "^8.0.0"
   },
