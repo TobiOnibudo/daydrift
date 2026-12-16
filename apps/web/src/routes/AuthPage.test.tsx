@@ -144,7 +144,10 @@ describe('AuthPage validation', () => {
   });
 
   it('applies the password length rule to sign-up but not to sign-in', async () => {
-    const fetchMock = stubApi();
+    const fetchMock = stubApi({
+      status: 401,
+      body: { code: 'INVALID_EMAIL_OR_PASSWORD', message: 'Invalid email or password' },
+    });
     const user = await setup();
     await user.type(screen.getByLabelText('Email'), 'a@b.co');
     await user.type(screen.getByLabelText('Password'), 'short');
@@ -154,7 +157,9 @@ describe('AuthPage validation', () => {
 
     await user.click(screen.getByRole('button', { name: 'Create an account' }));
     await user.type(screen.getByLabelText('Name'), 'Ada');
+    await user.clear(screen.getByLabelText('Email'));
     await user.type(screen.getByLabelText('Email'), 'a@b.co');
+    await user.clear(screen.getByLabelText('Password'));
     await user.type(screen.getByLabelText('Password'), 'short');
     await user.click(screen.getByRole('button', { name: 'Create account' }));
     expect(
