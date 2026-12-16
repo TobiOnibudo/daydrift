@@ -26,7 +26,7 @@ interface RefinePanelProps {
   onOpenChange?: (open: boolean) => void;
   /** Connect an external disclosure button to the persistent panel container. */
   panelId?: string;
-  inputRef?: RefObject<HTMLTextAreaElement>;
+  inputRef?: RefObject<HTMLTextAreaElement | null>;
 }
 
 /**
