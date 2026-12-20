@@ -34,7 +34,7 @@
     "@daydrift/queue": "workspace:*"
   },
   "devDependencies": {
-    "vitest": "^4.1.12",
+    "vitest": "^5.1.2",
     "@types/geojson": "^7946.0.14",
     "tsx": "^4.23.16",
     "postgres": "^3.4.0"
