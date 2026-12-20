@@ -31,7 +31,7 @@
     "eslint": "^9.0.0",
     "eslint-plugin-import": "^2.29.0",
     "husky": "^9.0.0",
-    "lint-staged": "^15.0.0",
+    "lint-staged": "^17.7.0",
     "prettier": "^3.10.3",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "rimraf": "^6.1.5",
@@ -50,7 +50,7 @@
   },
   "packageManager": "pnpm@9.0.0",
   "engines": {
-    "node": ">=22.12.0",
+    "node": "^22.22.1 || ^24.0.0 || >=26.0.0",
     "pnpm": ">=9"
   }
 }
