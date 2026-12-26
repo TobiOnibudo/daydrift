@@ -23,7 +23,7 @@
     "@daydrift/config": "workspace:*",
     "@daydrift/types": "workspace:*",
     "ai": "^7.1.5",
-    "ai-sdk-ollama": "^4.5.0",
+    "ai-sdk-ollama": "^4.7.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {
